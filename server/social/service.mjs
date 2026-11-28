@@ -87,6 +87,15 @@ export class SocialService {
       },
     }));
   }
+  async authenticateProfile(secret) {
+    await this.load();
+    if (typeof secret !== 'string' || !/^[a-f0-9]{64}$/.test(secret))
+      return null;
+    const hash = digest(secret),
+      id = 'BC-' + hash.slice(0, 12).toUpperCase(),
+      profile = this.profiles.get(id);
+    return profile?.hash === hash ? {id: profile.id, name: profile.name} : null;
+  }
   prune() {
     const now = this.clock();
     for (const [id, tabs] of this.presence) {
@@ -97,7 +106,7 @@ export class SocialService {
       if (!this.retainedLobby(record)) this.lobbies.delete(id);
     for (const [id, list] of this.invites) {
       const valid = list.filter(
-        (i) => i.expires > now && this.lobbies.has(i.owner),
+        (i) => i.expires > now && this.lobbies.has(i.owner)
       );
       if (valid.length) this.invites.set(id, valid);
       else this.invites.delete(id);
@@ -204,12 +213,12 @@ export class SocialService {
           (r) =>
             r.owner === p.id ||
             r.visibility === 'public' ||
-            (r.visibility === 'friends' && p.friends.includes(r.owner)),
+            (r.visibility === 'friends' && p.friends.includes(r.owner))
         )
         .filter(
           (r) =>
             !p.blocked.includes(r.owner) &&
-            !this.profiles.get(r.owner)?.blocked.includes(p.id),
+            !this.profiles.get(r.owner)?.blocked.includes(p.id)
         )
         .map((r) => this.lobby(r))
         .filter(Boolean),
@@ -338,7 +347,7 @@ export class SocialService {
                   !p.blocked.includes(q.id) &&
                   !q.blocked.includes(id) &&
                   (q.id.toLowerCase() === term ||
-                    q.name.toLocaleLowerCase().includes(term)),
+                    q.name.toLocaleLowerCase().includes(term))
               )
               .slice(0, 20)
               .map((q) => this.summary(q.id)),
@@ -388,7 +397,7 @@ export class SocialService {
           for (const value of [p, peer])
             for (const key of ['incoming', 'outgoing'])
               value[key] = value[key].filter(
-                (other) => other !== (value === p ? peer.id : id),
+                (other) => other !== (value === p ? peer.id : id)
               );
         } else {
           if (body.op === 'block' && !p.blocked.includes(peer.id)) {
@@ -401,14 +410,14 @@ export class SocialService {
         this.invites.set(
           id,
           (this.invites.get(id) || []).filter(
-            (i) => i.owner !== peer.id && (i.from || i.owner) !== peer.id,
-          ),
+            (i) => i.owner !== peer.id && (i.from || i.owner) !== peer.id
+          )
         );
         this.invites.set(
           peer.id,
           (this.invites.get(peer.id) || []).filter(
-            (i) => i.owner !== id && (i.from || i.owner) !== id,
-          ),
+            (i) => i.owner !== id && (i.from || i.owner) !== id
+          )
         );
         await this.save(p, peer);
         break;
@@ -429,7 +438,7 @@ export class SocialService {
             room &&
             [...room.entries.values()].find(
               (entry) =>
-                entry.member.connected && entry.member.token === body.proof,
+                entry.member.connected && entry.member.token === body.proof
             )?.member;
         if (!record || !room) fail('Create and share a dedicated lobby first.');
         if (
@@ -440,7 +449,7 @@ export class SocialService {
         )
           fail(
             'You must be an allowed, connected member of this lobby to invite a friend.',
-            403,
+            403
           );
         if (
           this.profiles.get(record.owner)?.blocked.includes(peer.id) ||
@@ -448,7 +457,7 @@ export class SocialService {
         )
           fail('This friend cannot join that lobby.', 403);
         const list = (this.invites.get(peer.id) || []).filter(
-          (i) => i.owner !== record.owner || (i.from || i.owner) !== id,
+          (i) => i.owner !== record.owner || (i.from || i.owner) !== id
         );
         if (list.length >= 16) fail('This player has too many lobby invites.');
         list.push({
@@ -464,14 +473,14 @@ export class SocialService {
       case 'dismiss':
         this.invites.set(
           id,
-          (this.invites.get(id) || []).filter((i) => i.id !== body.invite),
+          (this.invites.get(id) || []).filter((i) => i.id !== body.invite)
         );
         break;
       case 'join': {
         const record = this.lobbies.get(String(body.lobby || '')),
           room = record && this.validLobby(record),
           invited = (this.invites.get(id) || []).some(
-            (i) => i.owner === record?.owner && this.validInvite(i, p),
+            (i) => i.owner === record?.owner && this.validInvite(i, p)
           );
         if (
           !record ||

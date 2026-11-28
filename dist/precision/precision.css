@@ -1,0 +1,74 @@
+.queue-practice-banner {
+  position: absolute;
+  z-index: 18;
+  left: 50%;
+  top: max(104px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  width: min(360px, calc(100vw - 28px));
+  border: 1px solid #49728a;
+  border-radius: 7px;
+  background: #0b2332ee;
+  color: #d9eef6;
+  pointer-events: auto;
+  padding: 8px 10px;
+  box-sizing: border-box;
+}
+.queue-practice-banner > span {
+  display: block;
+  font:
+    600 12px Rajdhani,
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-align: center;
+  white-space: normal;
+}
+.queue-practice-banner > div {
+  display: flex;
+  gap: 8px;
+  margin-top: 5px;
+}
+.queue-practice-banner button {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #48738e;
+  border-radius: 4px;
+  background: #153c53;
+  color: #dff2f8;
+  font:
+    600 12px Rajdhani,
+    sans-serif;
+  padding: 7px;
+}
+#queue-warmup {
+  min-height: 44px;
+}
+.shared-practice-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  margin: 10px 0;
+}
+.shared-practice-choice input {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+@media (max-height: 500px) {
+  .queue-practice-banner {
+    left: auto;
+    right: 14px;
+    top: max(67px, env(safe-area-inset-top));
+    transform: none;
+    width: min(260px, 36vw);
+    padding: 6px;
+  }
+  .queue-practice-banner > span {
+    font-size: 11px;
+  }
+  .queue-practice-banner button {
+    font-size: 10px;
+    padding: 5px;
+  }
+}

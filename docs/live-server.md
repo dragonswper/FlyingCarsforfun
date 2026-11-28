@@ -2,7 +2,9 @@
 
 **Play:** https://flyingcarsforfun.connstors.workers.dev
 
-The same address serves the updated browser game and its secure dedicated game service. The older ChatGPT-hosted link remains on its previous build; use the Cloudflare address for the current client/server. The server reports **boost-circuit-1.31.0**, and its public client protocol matches the tested source.
+The same address serves the browser game and its secure dedicated game service. The older ChatGPT-hosted link remains on its previous build; use the Cloudflare address for the current client/server. This release uses **boost-circuit-1.33.0**; refresh all clients for the matching physics and binary snapshot schema.
+
+Version 1.33 Precision & Competition adds isolated regional matches, local queue warm-up, custom training/rewind, hitbox and camera/input profiles, advanced recoveries and team bots, server-verified ranked play, public 3v3, real online cups and Snow Day with original Blender Glacier artwork. [All 20 features, limits and two-PC checks](release-1.33.md).
 
 The Colour Court visual update adds brighter illustrated fields and a new hardwood Hoops bowl, while keeping v1.31 gameplay compatibility. [Artwork and checks](color-court-update.md).
 
@@ -38,10 +40,10 @@ Version 1.23.1 fixes compact mobile menus, garage and matchmaking layout. [Mobil
 
 1. Open the Cloudflare game address on both PCs and reload any old game tab.
 2. Select **Online Match → Dedicated Server**. A fresh browser profile fills the server URL automatically; if necessary, paste **https://flyingcarsforfun.connstors.workers.dev**.
-3. Choose the same game mode, bot difficulty and **Oceania** region on both PCs, then **Find Match**. Public 1v1/2v2 searches fill empty driving slots with server bots after 60 seconds. Region preferences must match; they do not force a physical server location.
+3. Choose the same game mode, playlist, bot difficulty and **Oceania** region on both PCs, then **Find Match**. Casual searches fill empty seats with bots after 60 seconds; ranked requires a complete human roster. You can enter local free play while searching. Regional placement uses fresh match objects and measured route preferences; hints do not guarantee a physical city or low RTT.
 4. For private play, use **Private Match → Custom Lobby → Dedicated Server**. Create the lobby, copy its complete **BCS** invite and send it to your friend. Choose teams or spectate, select Ready for active players, then let the owner start.
 
-The free configuration permits **one simultaneous lobby/match**, including spectators. Finish or leave that session before starting another. Free daily allowances apply. The deployment requests Oceania placement; it does not promise an Australian data centre, equal ping or 100 ms latency.
+The free configuration permits **four active regional matches**, bounded lightweight lobbies and up to eight people in a private match. Free daily allowances are shared by all instances. Active routing leases survive broker restarts and expire after two minutes without renewal; physics remains in memory. The deployment requests regional placement but does not promise an Australian data centre, equal ping or 25–50 ms latency.
 
 ## Public verification — 13 November 2026
 

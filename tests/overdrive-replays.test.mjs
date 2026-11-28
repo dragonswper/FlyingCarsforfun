@@ -23,7 +23,7 @@ function clip() {
       name: 'DRIVER',
       body: 'striker',
       color: '#299bff',
-    })),
+    }))
   );
   for (let i = 0; i < 6; i++) {
     sim.elapsed = i * 0.2;
@@ -93,7 +93,7 @@ test('recording excludes playback/practice worlds and uses a fixed rolling 15-mi
 test('stable snapshot links use a smaller buffer, jitter grows it safely and stale packets cannot disturb its clock', () => {
   const t = new SnapshotTiming();
   for (let i = 0; i < 100; i++) t.receive(i, i / 30, (i * 1000) / 30);
-  assert.ok(t.delay >= 0.045 && t.delay < 0.055);
+  assert.ok(t.delay >= 0.034 && t.delay < 0.045);
   const stable = t.delay;
   for (let i = 100; i < 120; i++)
     t.receive(i, i / 30, (i * 1000) / 30 + (i % 2 ? 65 : 0));

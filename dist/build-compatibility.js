@@ -1,6 +1,6 @@
 import {NET_BUILD} from './network-protocol.js';
 
-// v1.31 adds per-match physics, arenas and roster transfers. Older clients
+// v1.33 adds hitbox families, puck physics and isolated match authorities. Older clients
 // must reload; admitting them would predict different collisions and goals.
 export const COMPATIBLE_BUILDS = Object.freeze([NET_BUILD]);
 export const compatibleBuild = (build) =>
@@ -11,7 +11,7 @@ const label = (build) =>
     : 'an unknown version';
 export function versionMismatch(serverBuild) {
   const error = new Error(
-    `This game is ${label(NET_BUILD)}; the selected server is ${label(serverBuild)}. Reload the game for its latest update, or choose an updated server in Connection & Ping Settings.`,
+    `This game is ${label(NET_BUILD)}; the selected server is ${label(serverBuild)}. Reload the game for its latest update, or choose an updated server in Connection & Ping Settings.`
   );
   error.code = 'VERSION_MISMATCH';
   error.serverBuild = serverBuild;

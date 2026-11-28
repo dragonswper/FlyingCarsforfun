@@ -1,3 +1,5 @@
+import {Vector3, Quaternion} from './vendor/three.module.js';
+import {puckSupport} from './snowday/puck-physics.js';
 import {HOOPS} from './hoops-physics.js';
 import {C} from './constants.js';
 
@@ -8,7 +10,7 @@ export const MATCH_POINTS = Object.freeze({
   shot: 10,
 });
 export const competitiveMode = (mode) =>
-  ['duel', 'doubles', 'custom', 'hoops'].includes(mode);
+  ['duel', 'doubles', 'standard', 'snowday', 'custom', 'hoops'].includes(mode);
 
 // A short, goal-mouth trajectory estimate. The regulation floor prevents a
 // rolling ball from being projected below the pitch; airborne balls use gravity.
@@ -28,7 +30,12 @@ export function goalThreat(ball, defendingTeam, horizon = 2.5) {
       ? {time, x, y: HOOPS.height}
       : null;
   }
-  const radius = ball.radius ?? C.ballRadius,
+  const puck = ball.shape === 'puck',
+    radius = puck
+      ? puckSupport(ball, new Vector3(0, 0, 1))
+      : (ball.radius ?? C.ballRadius),
+    width = puck ? puckSupport(ball, new Vector3(1, 0, 0)) : radius,
+    height = puck ? puckSupport(ball, new Vector3(0, 1, 0)) : radius,
     gravity = ball.gravity ?? C.gravity;
   const sign = defendingTeam === 0 ? -1 : 1,
     vz = ball.v.z * sign;
@@ -37,17 +44,21 @@ export function goalThreat(ball, defendingTeam, horizon = 2.5) {
   if (time <= 0 || time > horizon) return null;
   const x = ball.p.x + ball.v.x * time,
     y = Math.max(
-      radius + C.ballMargin,
-      ball.p.y + ball.v.y * time - 0.5 * gravity * time * time,
+      height + C.ballMargin,
+      ball.p.y + ball.v.y * time - 0.5 * gravity * time * time
     );
-  if (Math.abs(x) >= C.goalWidth - radius || y >= C.goalHeight - radius)
+  if (Math.abs(x) >= C.goalWidth - width || y >= C.goalHeight - height)
     return null;
   return {time, x, y};
 }
 
 export class MatchScoring {
   constructor() {
-    this.before = {p: {x: 0, y: 0, z: 0}, v: {x: 0, y: 0, z: 0}};
+    this.before = {
+      p: {x: 0, y: 0, z: 0},
+      v: {x: 0, y: 0, z: 0},
+      q: new Quaternion(),
+    };
     this.reset();
   }
   reset() {
@@ -60,7 +71,10 @@ export class MatchScoring {
       radius: sim.ball.radius,
       gravity: sim.ball.gravity,
       hoops: sim.ball.hoops,
+      shape: sim.ball.shape,
+      halfThickness: sim.ball.halfThickness,
     });
+    this.before.q.copy(sim.ball.q);
     Object.assign(this.before.p, sim.ball.p);
     Object.assign(this.before.v, sim.ball.v);
     this.previousTeam = sim.cars.find((car) => car.id === sim.lastTouch)?.team;
@@ -128,7 +142,7 @@ export function matchMVP(sim) {
           b.score - a.score ||
           b.goals - a.goals ||
           b.saves - a.saves ||
-          a.id - b.id,
+          a.id - b.id
       )[0] || null
   );
 }

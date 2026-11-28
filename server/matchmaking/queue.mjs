@@ -50,13 +50,31 @@ export class ServerMatchQueue {
       now = this.clock();
     if (
       party &&
-      (players.length > 2 ||
-        !['duel', 'doubles', 'hoops'].includes(options.mode) ||
+      (players.length > 3 ||
+        !['duel', 'doubles', 'hoops', 'standard', 'snowday'].includes(
+          options.mode
+        ) ||
         players.length > modePlayers(options.mode) / 2)
     )
       throw Error(
-        'Parties can queue with up to two drivers on one team. Use a private match for larger groups.',
+        'Your party must fit on one team: one driver in Duel, two in Doubles/Hoops, or three in Standard/Snow Day.'
       );
+    if (options.playlist === 'ranked') {
+      if (
+        players.some(
+          (p) => !/^BC-[A-F0-9]{12}$/.test(p.identity.profileId || '')
+        )
+      )
+        throw Error(
+          'Open Competitive to verify every player profile before ranked matchmaking.'
+        );
+      const ids = players.map((p) => p.identity.profileId);
+      if (
+        new Set(ids).size !== ids.length ||
+        queued.some((p) => ids.includes(p.identity.profileId))
+      )
+        throw Error('A player profile can only occupy one ranked slot.');
+    }
     this.waiting.set(key, {
       socket: key,
       identity: players[0].identity,
@@ -66,6 +84,7 @@ export class ServerMatchQueue {
       party,
       key: [
         options.mode,
+        options.playlist,
         options.duration,
         options.difficulty,
         network.region,
@@ -89,7 +108,7 @@ export class ServerMatchQueue {
                   phase: 'cancelled',
                   reason,
                   remaining: 0,
-                }),
+                })
               );
       }
   }
@@ -100,7 +119,7 @@ export class ServerMatchQueue {
           JSON.stringify({
             ...packet,
             t: item.party ? 'party-queue' : 'server-queue',
-          }),
+          })
         );
   }
   pump() {
@@ -110,7 +129,7 @@ export class ServerMatchQueue {
       if (item.players.some((p) => p.socket.readyState !== 1)) {
         this.remove(
           id,
-          'A party member disconnected. Search again once everyone is back.',
+          'A party member disconnected. Search again once everyone is back.'
         );
         continue;
       }
@@ -121,14 +140,17 @@ export class ServerMatchQueue {
     for (const group of groups.values()) {
       const capacity = modePlayers(group[0].options.mode),
         practice = ['free', 'training', 'custom'].includes(
-          group[0].options.mode,
+          group[0].options.mode
         );
       let blocked = false;
       while (group.length) {
         const packed = practice
             ? {
                 items: [group[0]],
-                players: group[0].players.map((p) => ({...p, team: group[0].options.mode === 'custom' ? null : 0})),
+                players: group[0].players.map((p) => ({
+                  ...p,
+                  team: group[0].options.mode === 'custom' ? null : 0,
+                })),
               }
             : packTeams(group, capacity),
           full = packed.players.length >= capacity,
@@ -136,6 +158,19 @@ export class ServerMatchQueue {
         if (!practice && !full && !expired) break;
         if (!packed.items.length) break;
         const bots = !practice && !full;
+        if (bots && packed.items[0].options.playlist === 'ranked') {
+          for (const item of packed.items) {
+            this.status(item, {
+              phase: 'cancelled',
+              remaining: 0,
+              reason:
+                'Not enough human players joined this ranked search. Choose Casual to play with bot fill.',
+            });
+            this.waiting.delete(item.socket);
+            group.splice(group.indexOf(item), 1);
+          }
+          continue;
+        }
         try {
           if (
             this.onMatch(packed.players, packed.items[0].options, bots) ===

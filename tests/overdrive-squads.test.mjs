@@ -60,7 +60,7 @@ async function pair(h, label) {
   }
   await until(
     () => a.members.every((m) => m.ready && m.team === 0),
-    'ready squad',
+    'ready squad'
   );
   return [a, b];
 }
@@ -75,12 +75,12 @@ for (const adapter of ['node', 'cloudflare'])
       a[0].queueParty({mode: 'doubles'}, {region: 'oceania'});
       await until(
         () => a[0].squadQueue?.phase === 'searching',
-        'party searching',
+        'party searching'
       );
       b[0].queueParty({mode: 'doubles'}, {region: 'oceania'});
       await until(
         () => [...a, ...b].every((c) => c.active),
-        'two squads in one arena',
+        'two squads in one arena'
       );
       assert.ok([...a, ...b].every((c) => c.code === a[0].code));
       assert.equal(a[0].self.team, a[1].self.team);
@@ -97,7 +97,7 @@ for (const adapter of ['node', 'cloudflare'])
       a[1].returnParty();
       await until(
         () => /Finish this match|party leader/.test(a[1].notice || ''),
-        'live return denied',
+        'live return denied'
       );
       assert.equal(a[1].matchId, match);
       // A normal goal/time result is already covered by physics. End the fixture
@@ -109,13 +109,13 @@ for (const adapter of ['node', 'cloudflare'])
         session.events([{type: 'end'}]);
         await until(
           () => a.every((c) => c.sim.phase === 'ended'),
-          'end received',
+          'end received'
         );
         const old = a[0].code;
         a[0].returnParty();
         await until(
           () => a.every((c) => c.admitted && !c.matchId && c.code !== old),
-          'party returned',
+          'party returned'
         );
         assert.equal(a[0].code, a[1].code);
         assert.equal(a[0].members.length, 2);
@@ -125,13 +125,13 @@ for (const adapter of ['node', 'cloudflare'])
         b[0].nextPartyMatch();
         await until(
           () => [...a, ...b].every((c) => c.active),
-          'parties play next match',
+          'parties play next match'
         );
         assert.ok(a[0].sim.cars.every((c) => !c.bot));
         assert.equal(a[0].code, b[0].code);
       }
       assert.deepEqual(h.errors, []);
-    },
+    }
   );
 test('party queues never split a duo, retain their place while the free arena is busy and fall back only after 60 seconds', () => {
   let now = 0,
@@ -185,7 +185,7 @@ test('a party disconnect cancels the whole search without disconnecting its rema
       identity: {id: String(i)},
       packet: {},
     })),
-    {options: {mode: 'doubles'}},
+    {options: {mode: 'doubles'}}
   );
   q.remove(sockets[1]);
   assert.equal(q.waiting.size, 0);
@@ -201,7 +201,7 @@ test('a joining friend cancels a queued party instead of leaving anyone behind, 
   c.join(a.invite, c.testLook);
   await until(
     () => a.members.length === 3 && a.squadQueue?.phase === 'cancelled',
-    'joined friend cancels queue',
+    'joined friend cancels queue'
   );
   assert.equal(h.app.queue.waiting.size, 0);
   assert.equal(a.squad.size, 3);
@@ -229,7 +229,7 @@ test('a disconnect during asset preparation rejoins the pending load instead of 
   release();
   await until(
     () => a.active && b.active && !b.recovering,
-    'both loaded after reconnect',
+    'both loaded after reconnect'
   );
   assert.equal(a.matchId, b.matchId);
   assert.equal(b.preparationError, undefined);
@@ -251,13 +251,13 @@ test('an interrupted match load returns both squads home and releases the active
   b[0].queueParty({mode: 'doubles'}, {region: 'oceania'});
   await until(
     () => loading && h.app.rooms.get(a[0].code)?.pendingMatch,
-    'pending arena',
+    'pending arena'
   );
   const old = a[0].code;
   h.app.rooms.get(old).abortLoading('Fixture interrupted preparation.');
   await until(
     () => [...a, ...b].every((c) => c.admitted && !c.matchId && c.code !== old),
-    'squads returned',
+    'squads returned'
   );
   release();
   await delay(30);
@@ -269,7 +269,65 @@ test('an interrupted match load returns both squads home and releases the active
   a[0].startMatch();
   await until(
     () => a.every((c) => c.active),
-    'arena available for a new match',
+    'arena available for a new match'
   );
   assert.deepEqual(h.errors, []);
+});
+
+test('party transfers preserve every driver route sample instead of copying only the leader route', async (t) => {
+  const {networkPreferences} = await import('../dist/network-quality.js'),
+    {chooseRegion} = await import('../server/runtime/regions.mjs');
+  const h = await fixture(t, 'node'),
+    routes = [
+      {oceania: 30, asia: 80},
+      {oceania: 250, asia: 85},
+      {oceania: 35, asia: 70},
+      {oceania: 40, asia: 90},
+    ],
+    parties = [];
+  for (let team = 0; team < 2; team++) {
+    const a = h.make('Route ' + team * 2),
+      b = h.make('Route ' + (team * 2 + 1));
+    a.preferences = networkPreferences({
+      region: 'worldwide',
+      routes: routes[team * 2],
+    });
+    b.preferences = networkPreferences({
+      region: 'worldwide',
+      routes: routes[team * 2 + 1],
+    });
+    a.create({mode: 'custom', maxPeople: 8}, a.testLook);
+    await until(() => a.admitted, 'route owner');
+    b.join(a.invite, b.testLook);
+    await until(() => b.admitted, 'route friend');
+    for (const c of [a, b]) {
+      c.chooseTeam(0);
+      c.setReady(true);
+    }
+    await until(
+      () => a.members.every((m) => m.team === 0 && m.ready),
+      'route ready'
+    );
+    parties.push([a, b]);
+  }
+  for (const party of parties)
+    party[0].queueParty({mode: 'doubles'}, {region: 'worldwide'});
+  await until(
+    () => parties.flat().every((c) => c.active),
+    'route teams matched'
+  );
+  const room = h.app.rooms.get(parties[0][0].code),
+    players = [...room.entries.values()].map((e) => ({
+      network: e.member.network,
+    }));
+  for (const entry of room.entries.values())
+    assert.deepEqual(
+      entry.member.network.routes,
+      routes[Number(entry.member.look.name.split(' ')[1])]
+    );
+  assert.equal(
+    chooseRegion(players),
+    'asia',
+    'the slower friend changes the shared regional choice'
+  );
 });

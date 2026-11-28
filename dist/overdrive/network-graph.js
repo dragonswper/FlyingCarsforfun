@@ -21,7 +21,7 @@ export class NetworkGraph {
     const q = room.quality.summary(
         now,
         room.lastRealtimeAt ?? room.lastReceive,
-        room.recovering,
+        room.recovering
       ),
       d = room.replica?.diagnostics() || {},
       ping = q.ping ?? 0,
@@ -54,7 +54,7 @@ export class NetworkGraph {
       ctx.stroke();
     }
     this.element.querySelector('small').textContent =
-      `RTT ${Math.round(ping)}ms · JITTER ${Math.round(jitter)}ms · BUFFER ${buffer}ms · GAPS ${d.snapshotGaps || 0}`;
+      `RTT ${Math.round(ping)}ms · JITTER ${Math.round(jitter)}ms · BUFFER ${buffer}ms · INPUT QUEUE ${d.serverInputQueueMs ?? 0}ms · GAPS ${d.snapshotGaps || 0}${Number.isFinite(room.connectionInfo?.callbackP95Ms) ? ' · SERVER p95 ' + room.connectionInfo.callbackP95Ms + 'ms' : ''}${room.connectionInfo?.snapshotDrops ? ' · DROPPED UPDATES ' + room.connectionInfo.snapshotDrops : ''}`;
   }
   dispose() {
     this.element.remove();

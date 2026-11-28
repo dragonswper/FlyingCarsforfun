@@ -1,0 +1,14 @@
+{
+  "id": "glacier",
+  "originalArtwork": true,
+  "license": "MIT",
+  "blenderVersion": "4.3.2",
+  "sourceBlend": "art/glacier.blend",
+  "generator": "scripts/create-snowday-art.py",
+  "sourceProps": 1460,
+  "bytes": 943916,
+  "sha256": "5fde8c9c6adce17f0ef5f508165281e513d3f3803229f33ec34bcecacde8b096",
+  "triangles": 17184,
+  "materialBatches": 8,
+  "textures": 0
+}

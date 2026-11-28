@@ -129,13 +129,24 @@ export function validState(value, sim) {
       NUMBERS.every((key) => finite(car[key])) &&
       ['score', 'goals', 'assists', 'saves', 'shots', 'touches', 'demos'].every(
         (key) =>
-          Number.isSafeInteger(car[key]) && car[key] >= 0 && car[key] <= 1e6,
+          Number.isSafeInteger(car[key]) && car[key] >= 0 && car[key] <= 1e6
       ) &&
       FLAGS.every((key) => typeof car[key] === 'boolean') &&
       car.boost >= 0 &&
       car.boost <= 100.001 &&
+      (car.hitbox === undefined ||
+        (Number.isInteger(car.hitbox) && car.hitbox >= 0 && car.hitbox < 6)) &&
+      (car.wheelBallContacts === undefined ||
+        (Number.isInteger(car.wheelBallContacts) &&
+          car.wheelBallContacts >= 0 &&
+          car.wheelBallContacts <= 4)) &&
+      ['flipResets', 'waveDashes'].every(
+        (key) =>
+          car[key] === undefined ||
+          (Number.isSafeInteger(car[key]) && car[key] >= 0 && car[key] <= 1e6)
+      ) &&
       car.selfRightTime >= 0 &&
-      car.selfRightTime <= 0.750001,
+      car.selfRightTime <= 0.750001
   );
 }
 export function applyState(sim, value) {
@@ -178,19 +189,19 @@ export const RECONCILIATION = {
   angularVelocity: 0.2,
 };
 function closePrediction(a, b) {
-  if (!a) return false;
+  if (!a || a.hitbox !== b.hitbox) return false;
   const distance = (key) =>
     Math.hypot(
       a[key][0] - b[key][0],
       a[key][1] - b[key][1],
-      a[key][2] - b[key][2],
+      a[key][2] - b[key][2]
     );
   const dot = Math.min(
     1,
     Math.abs(a.q.reduce((sum, n, i) => sum + n * b.q[i], 0)) /
       Math.sqrt(
-        a.q.reduce((s, n) => s + n * n, 0) * b.q.reduce((s, n) => s + n * n, 0),
-      ),
+        a.q.reduce((s, n) => s + n * n, 0) * b.q.reduce((s, n) => s + n * n, 0)
+      )
   );
   return (
     distance('p') <= RECONCILIATION.position &&
@@ -275,6 +286,9 @@ export class GuestReplica {
       gravity: sim.ball.gravity,
       restitution: sim.ball.restitution,
       hoops: sim.ball.hoops,
+      shape: sim.ball.shape,
+      halfThickness: sim.ball.halfThickness,
+      mass: sim.ball.mass,
     };
     this.visualBall = sim.ball.p.clone();
     this.visualBallQ = sim.ball.q.clone();
@@ -304,6 +318,7 @@ export class GuestReplica {
       interpolationMs: Math.round(this.timing.delay * 1000),
       pendingBallContact: !!this.localTouch,
       preservedBallSnapshots: this.preservedBallSnapshots,
+      renewedBallContacts: this.renewedBallContacts || 0,
       serverInputQueueMs: this.serverInputQueueMs ?? null,
       serverInputTick: this.serverInputTick ?? null,
       serverHeldSteps: this.serverHeldSteps ?? 0,
@@ -355,7 +370,7 @@ export class GuestReplica {
       ['free', 'training'].includes(this.sim.options.mode) ||
         this.sim.options.unlimited ||
         this.sim.rules?.unlimited,
-      this.sim.rules?.gravity,
+      this.sim.rules?.gravity
     );
     if (this.sim.options.mode === 'hoops')
       hoopsCarContacts(this.predicted, carSupport);
@@ -364,11 +379,24 @@ export class GuestReplica {
     if (hit && !this.replaying && !this.spectator) {
       // Keep the impulse through snapshots that predate this input. A fixed
       // upper bound and acknowledged/new remote contacts always end protection.
-      this.localTouch ??= {
-        n: this.inputSequence,
-        authorityTouchTime: this.sim.lastTouchTime,
-        receivedAt: this.lastArrival,
-      };
+      if (!this.localTouch)
+        this.localTouch = {
+          n: this.inputSequence,
+          firstN: this.inputSequence,
+          authorityTouchTime: this.sim.lastTouchTime,
+          receivedAt: this.lastArrival ?? null,
+        };
+      else if (
+        this.inputSequence - (this.localTouch.firstN ?? this.localTouch.n) <=
+        this.contactWindowSteps()
+      ) {
+        // A dribble can make several new contacts before the first reaches the
+        // authority. An ACK for that first touch must not erase the newer one.
+        // The first contact still bounds protection; continual contact cannot
+        // indefinitely hide a rejected hit or a newer opponent touch.
+        this.localTouch.n = this.inputSequence;
+        this.renewedBallContacts = (this.renewedBallContacts || 0) + 1;
+      }
       if (this.feedbackCooldown <= 0) {
         this.feedbackCooldown = 0.15;
         this.predictedEvents.push({
@@ -401,12 +429,12 @@ export class GuestReplica {
   }
   filterAuthoritativeEvents(events, state) {
     const frames = Math.ceil(
-      Math.min(1, Math.max(0.35, (this.latency ?? 0.1) * 2 + 0.15)) / C.step,
+      Math.min(1, Math.max(0.35, (this.latency ?? 0.1) * 2 + 0.15)) / C.step
     );
     this.predictedFeedback = this.predictedFeedback.filter(
       (hit) =>
         this.inputSequence - hit.n <= frames &&
-        this.lastArrival - hit.receivedAt <= frames * C.step * 1000,
+        this.lastArrival - hit.receivedAt <= frames * C.step * 1000
     );
     const touches =
       state?.cars?.find((car) => car.id === this.localId)?.touches || 0;
@@ -416,7 +444,7 @@ export class GuestReplica {
       // numbered input at which we predicted contact. An ACK is not a contact
       // ID; match a recent own effect against the authoritative touch counter.
       const index = this.predictedFeedback.findIndex(
-        (hit) => touches > hit.touches,
+        (hit) => touches > hit.touches
       );
       if (index < 0) return true;
       this.predictedFeedback.splice(index, 1);
@@ -426,9 +454,8 @@ export class GuestReplica {
   protectLocalBall(value, now) {
     const hit = this.localTouch;
     if (!hit) return false;
-    const frames = Math.ceil(
-      Math.min(0.75, Math.max(0.2, (this.latency ?? 0.1) * 2 + 0.1)) / C.step,
-    );
+    const frames = this.contactWindowSteps();
+    hit.receivedAt ??= now;
     const remoteHit =
       value.ball.lastTouch >= 0 &&
       value.ball.lastTouch !== this.localId &&
@@ -436,7 +463,7 @@ export class GuestReplica {
     if (
       value.phase !== 'playing' ||
       value.ack >= hit.n ||
-      this.inputSequence - hit.n > frames ||
+      this.inputSequence - (hit.firstN ?? hit.n) > frames ||
       now - hit.receivedAt > frames * C.step * 1000 ||
       remoteHit
     ) {
@@ -445,9 +472,25 @@ export class GuestReplica {
     }
     return true;
   }
+  contactWindowSteps() {
+    return Math.ceil(
+      Math.min(0.75, Math.max(0.2, (this.latency ?? 0.1) * 2 + 0.1)) / C.step
+    );
+  }
   receive(value, now) {
-    if (value.n <= this.lastSequence || !validState(value, this.sim))
+    if (
+      value.n <= this.lastSequence ||
+      !validState(value, this.sim) ||
+      (this.lastElapsed !== undefined &&
+        value.elapsed < this.lastElapsed - 0.00051)
+    )
       return false;
+    // Reliable events use millisecond-rounded JSON, whereas binary snapshots
+    // retain double precision. A newer event from the same physics tick can
+    // round down by half a millisecond; preserve its phase/score and clamp its
+    // clock, rather than dropping a confirmed goal or match end as stale.
+    if (this.lastElapsed !== undefined && value.elapsed < this.lastElapsed)
+      value = {...value, elapsed: this.lastElapsed};
     const scratch = this.reconcileScratch;
     const first = this.lastSequence < 0,
       changed = this.lastPhase !== value.phase,
@@ -550,7 +593,7 @@ export class GuestReplica {
     for (const other of this.otherCars)
       applyCar(
         other,
-        value.cars.find((car) => car.id === other.id),
+        value.cars.find((car) => car.id === other.id)
       );
     if (changed) {
       this.localTouch = null;
@@ -565,7 +608,7 @@ export class GuestReplica {
       // old; replaying it for the full input window used to double its motion.
       const age = Math.min(
           0.5,
-          this.latency ?? (this.pending.length * C.step) / 2,
+          this.latency ?? (this.pending.length * C.step) / 2
         ),
         ownLead =
           value.ball.lastTouch === this.localId
@@ -573,8 +616,8 @@ export class GuestReplica {
                 0,
                 Math.min(
                   1,
-                  (1 - (value.elapsed - value.ball.lastTouchTime)) / 0.5,
-                ),
+                  (1 - (value.elapsed - value.ball.lastTouchTime)) / 0.5
+                )
               )
             : 0,
         // Our car is input-predicted ahead of authority by the uplink. After
@@ -642,7 +685,7 @@ export class GuestReplica {
         .sub(
           scratch.nextP
             .copy(this.previousPrediction.p)
-            .lerp(this.predicted.p, alpha),
+            .lerp(this.predicted.p, alpha)
         );
       this.rotationError
         .multiply(oldRenderQ)
@@ -650,7 +693,7 @@ export class GuestReplica {
           scratch.nextQ
             .copy(this.previousPrediction.q)
             .slerp(this.predicted.q, alpha)
-            .invert(),
+            .invert()
         )
         .normalize();
     }
@@ -671,7 +714,7 @@ export class GuestReplica {
         .sub(
           scratch.nextBall
             .copy(this.previousBall.p)
-            .lerp(this.predictedBall.p, alpha),
+            .lerp(this.predictedBall.p, alpha)
         );
       this.ballRotationError
         .multiply(oldRenderBallQ)
@@ -679,7 +722,7 @@ export class GuestReplica {
           scratch.nextBallQ
             .copy(this.previousBall.q)
             .slerp(this.predictedBall.q, alpha)
-            .invert(),
+            .invert()
         )
         .normalize();
     }
@@ -700,7 +743,7 @@ export class GuestReplica {
     if (!this.frames.length) return null;
     this.presentationAlpha = Math.max(
       0,
-      Math.min(1, Number.isFinite(alpha) ? alpha : 1),
+      Math.min(1, Number.isFinite(alpha) ? alpha : 1)
     );
     const delay = this.timing.delay,
       desired = now / 1000 + this.offset - delay;
@@ -713,7 +756,7 @@ export class GuestReplica {
     else
       this.timeline += Math.max(
         0,
-        Math.min(Math.max(0, dt) * 1.2, desired - this.timeline),
+        Math.min(Math.max(0, dt) * 1.2, desired - this.timeline)
       );
     const time = this.timeline;
     let a = this.frames[0],
@@ -748,7 +791,7 @@ export class GuestReplica {
     };
     blend(this.output.ball, a.ball, b.ball);
     const decay = Math.exp(
-      -(this.positionError.lengthSq() > 4 ? 18 : 12) * Math.max(0, dt),
+      -(this.positionError.lengthSq() > 4 ? 18 : 12) * Math.max(0, dt)
     );
     if (!this.paused && !this.spectator) {
       this.ballError.multiplyScalar(decay);
@@ -757,7 +800,7 @@ export class GuestReplica {
         .lerpVectors(
           this.previousBall.p,
           this.predictedBall.p,
-          this.presentationAlpha,
+          this.presentationAlpha
         )
         .add(this.ballError);
       this.visualBall.y = Math.max(C.ballRestHeight, this.visualBall.y);
@@ -765,7 +808,7 @@ export class GuestReplica {
         .slerpQuaternions(
           this.previousBall.q,
           this.predictedBall.q,
-          this.presentationAlpha,
+          this.presentationAlpha
         )
         .premultiply(this.ballRotationError);
       this.visualBall.toArray(this.output.ball.p);
@@ -794,24 +837,24 @@ export class GuestReplica {
           .lerpVectors(
             this.previousPrediction.p,
             this.predicted.p,
-            this.presentationAlpha,
+            this.presentationAlpha
           )
           .add(this.positionError);
         this.visualQ
           .slerpQuaternions(
             this.previousPrediction.q,
             this.predicted.q,
-            this.presentationAlpha,
+            this.presentationAlpha
           )
           .premultiply(this.rotationError);
         this.visualP.y = Math.max(
           this.visualP.y,
-          carSupport({q: this.visualQ}, this.up),
+          carSupport({q: this.visualQ}, this.up)
         );
         this.visualP.toArray(out.p);
         this.visualQ.toArray(out.q);
         out.speed = this.predicted.v.dot(
-          this.forward.set(0, 0, 1).applyQuaternion(this.predicted.q),
+          this.forward.set(0, 0, 1).applyQuaternion(this.predicted.q)
         );
         out.steer = this.predicted.renderSteer;
         out.throttle = this.predicted.renderThrottle;
@@ -821,7 +864,7 @@ export class GuestReplica {
       } else
         out.p[1] = Math.max(
           out.p[1],
-          carSupport({q: this.qA.fromArray(out.q)}, this.up),
+          carSupport({q: this.qA.fromArray(out.q)}, this.up)
         );
     }
     return this.output;
@@ -860,7 +903,7 @@ export function cleanEvents(events) {
         (!('scorer' in e) ||
           e.scorer === null ||
           (Number.isInteger(e.scorer) && e.scorer >= 0 && e.scorer < 8)) &&
-        (!('car' in e) || (Number.isInteger(e.car) && e.car >= 0 && e.car < 8)),
+        (!('car' in e) || (Number.isInteger(e.car) && e.car >= 0 && e.car < 8))
     )
     .map((e) => {
       const result = {type: e.type};

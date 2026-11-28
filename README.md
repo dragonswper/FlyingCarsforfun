@@ -14,7 +14,7 @@ It includes Champions Field and many more arenas, 16 selectable vehicles, the su
 
 **Private admin:** `/admin` uses a PIN plus an expiring email code. [Private setup and transport security](docs/admin-security.md). Admin access stays locked until the server secrets and email service are configured.
 
-**Latest update — 1.31 Overdrive:** Party matchmaking, adaptive networking, aerial bot tactics, Replay Studio, private mutators, saved garage loadouts, mobile tuning and three new modes with original Blender venues. Refresh all players’ tabs. [v1.31 notes and testing](docs/release-1.31.md). [v1.30 Cup & Clubhouse](docs/release-1.30.md). [Connection route test](https://flyingcarsforfun.connstors.workers.dev/connection-test).
+**Latest update — 1.33 Precision & Competition:** Isolated regional match servers, responsive ball prediction, local warm-up while searching, custom training packs, advanced recovery mechanics, hitbox/camera/input profiles, human-only ranked play, online cups, public 3v3 and Snow Day on the original Blender Glacier arena. Refresh all players’ tabs: this release changes physics and snapshot compatibility. [All 20 improvements and verification](docs/release-1.33.md). [v1.31 Overdrive](docs/release-1.31.md). [Connection route test](https://flyingcarsforfun.connstors.workers.dev/connection-test).
  
 **Colour Court update:** Brighter illustrated fields and a Hoops arena with painted hardwood, team-coloured baskets, woven nets and original Blender scenery. [Visual changes and checks](docs/color-court-update.md).
 
@@ -50,11 +50,15 @@ Phones (since 1.22) get multitouch driving and camera controls; Options → Inte
  
 ## Playable modes
  
-- **Online match:** browser-hosted casual 1v1, or dedicated-server 1v1/2v2. Server queues fill missing seats with server bots after 60 seconds. The dedicated option also starts free play, training and custom sessions.
+- **Online match:** browser-hosted casual 1v1, or dedicated-server Duel, Doubles, Standard, Hoops and Snow Day. Casual queues fill missing seats with bots after 60 seconds. Ranked requires distinct verified device profiles in every human slot; it never fills with bots. Free play/training start locally by default, with optional shared online practice.
 - **Duel:** you against one local bot.
 - **Doubles:** you and a bot teammate against two bots.
+- **Standard:** three players on each team, locally or through public matchmaking.
+- **Snow Day:** 3v3 ice hockey with a physical cylindrical puck on Glacier.
+- **Competitive & Cups:** five placements, server-owned ratings/divisions, and 4/8-team online tournaments with captain-approved teams and real match results.
 - **Free play:** no match clock, unlimited boost, ball reset and session summary.
 - **Training:** five 15-second drills: a straight shot, left/right approaches, an aerial and a save.
+- **Custom training:** local editor, up to 24 shots per pack, validated BCT1 sharing, mirror/randomization, retry and rewind. Free-play tools set up possession, dribbles, passes, aerials and saves.
 - **Custom private lobby:** 2–8 people, up to four per team, spectators and host-selected 1–30 minute length. Choose roles/teams before start; active-match arrivals spectate until the next match.
 - **Private match:** two humans connected by room code; play 1v1, opposing 2v2 teams with a bot each, or two teammates against two bots.
 Exhibition and legacy private matches can last two or five minutes; custom lobbies support one to thirty minutes. Kickoffs have a three-second countdown; the match clock starts on the first ball touch. At zero, a live ball remains playable until it touches down. A tied match goes to sudden-death overtime. Goals show a short recorded-position replay that can be skipped.
@@ -72,7 +76,7 @@ Arena scale, some constants and jump behavior follow public community measuremen
  
 ## Presentation
  
-The garage includes Fennec (default, including bots), Octane, Striker GT, Rally RS, Bottled Car, cHe, Cyberpunk Bike, C-17 Globemaster, Randy Marsh, Ridiculous Vehicle, Viking Battle Vehicle, Sci-fi Three-Wheeler, Wooden Golf Cart, Autorickshaw, Infantry Fighting Vehicle and Bonnie Blue's Van. Vehicles have rolling wheels, front steering and boost flames. Paintable bodies support four finishes; supplied novelty bodies retain their artwork. The presentation includes selectable fields, goal nets/frames, particles, the supplied Rocket League ball, a ground locator, ball/free cameras, scoreboard, boost meter, stats, recorded engine audio and original synthesized sound effects. Garage options, camera/audio choices, the selected field and local career records persist in this browser. All bodies use the same game hitbox and handling; the bike and plane are novelty choices.
+The garage includes Fennec (default, including bots), Octane, Striker GT, Rally RS, Bottled Car, cHe, Cyberpunk Bike, C-17 Globemaster, Randy Marsh, Ridiculous Vehicle, Viking Battle Vehicle, Sci-fi Three-Wheeler, Wooden Golf Cart, Autorickshaw, Infantry Fighting Vehicle and Bonnie Blue's Van. Vehicles have rolling wheels, front steering and boost flames. Paintable bodies support four finishes; supplied novelty bodies retain their artwork. The presentation includes selectable fields, goal nets/frames, particles, the supplied Rocket League ball, a ground locator, ball/free cameras, scoreboard, boost meter, stats, recorded engine audio and original synthesized sound effects. Garage options, camera/audio choices, the selected field and local career records persist in this browser. Garage offers six calibrated collision families; the selected family is shared with authoritative physics. The bike and plane remain novelty bodies whose artwork can extend outside the physical box.
  
 ## Run and verify from source
  
@@ -89,7 +93,7 @@ No `npm install` or build is needed. `dist/` includes its rendering library, fon
  
 Local modes make no multiplayer requests. Selecting Online Match, Host or Join uses the public NetplayJS WebSocket service for introductions, its advertised ICE servers for connectivity, and WebRTC data channels for gameplay. See the multiplayer architecture, hosting and verification notes.
  
-The tests cover simulation, geometry, input mappings, static assets and HTTP serving. They do not verify WebGL output, browser layout, physical controller behavior, audio output or GPU performance. See the verification notes.
+Unit and integration tests cover simulation, geometry, protocol, persistence and HTTP/WSS serving; Playwright also checks actual WebGL startup, interaction and responsive layouts. Physical controller behavior, audio output and real-device GPU performance still require hands-on testing. See the verification notes.
  
 ## Update history (oldest to newest)
  

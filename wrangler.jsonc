@@ -17,6 +17,10 @@
       {
         "name": "ARENA",
         "class_name": "ArenaService"
+      },
+      {
+        "name": "MATCHES",
+        "class_name": "MatchService"
       }
     ]
   },
@@ -26,11 +30,18 @@
       "new_sqlite_classes": [
         "ArenaService"
       ]
+    },
+    {
+      "tag": "v2-match-isolation",
+      "new_sqlite_classes": [
+        "MatchService"
+      ]
     }
   ],
   "vars": {
     "MAX_ROOMS": "1",
-    "ALLOWED_ORIGINS": "https://boost-circuit-arena.bobistheman2049.chatgpt.site"
+    "ALLOWED_ORIGINS": "https://boost-circuit-arena.bobistheman2049.chatgpt.site",
+    "MAX_MATCHES": "4"
   },
   "observability": {
     "enabled": false

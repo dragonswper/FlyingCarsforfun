@@ -1,5 +1,9 @@
 // Shared, versioned car-state field order for prediction and dedicated snapshots.
 export const CAR_NUMBERS = [
+  'hitbox',
+  'wheelBallContacts',
+  'flipResets',
+  'waveDashes',
   'boost',
   'boostTime',
   'handbrake',
@@ -23,9 +27,10 @@ export const CAR_NUMBERS = [
   'touches',
   'demos',
   'renderSteer',
-  'renderThrottle'
+  'renderThrottle',
 ];
 export const CAR_FLAGS = [
+  'resetLatched',
   'grounded',
   'boosting',
   'drifting',
@@ -34,6 +39,6 @@ export const CAR_FLAGS = [
   'hasJumped',
   'canDouble',
   'supersonic',
-  'flipActive'
+  'flipActive',
 ];
 export const CAR_VECTORS = ['p', 'v', 'omega', 'normal', 'flipAxis'];

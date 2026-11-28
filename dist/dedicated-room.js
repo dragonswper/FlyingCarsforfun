@@ -4,6 +4,7 @@ import {NET_BUILD, appearance} from './network-protocol.js';
 import {serverOptions} from './server-options.js';
 import {ServerCredentials} from './server-auth.js';
 import {versionMismatch} from './build-compatibility.js';
+import {measureRegionalRoutes} from './regional-routes.js';
 import {
   ConnectionQuality,
   networkPreferences,
@@ -13,7 +14,7 @@ export const serverCode = (value) => {
   const code = String(value || '').trim();
   if (!/^BCS-[A-Za-z0-9_-]{22}$/.test(code))
     throw Error(
-      'Enter the complete BCS dedicated-server invite. Both players must use the same server URL.',
+      'Enter the complete BCS dedicated-server invite. Both players must use the same server URL.'
     );
   return code;
 };
@@ -34,13 +35,17 @@ export class DedicatedRoom extends PartyRoom {
     address,
     Link = ServerLink,
     credentials,
+    network,
     onQueue = () => {},
     ...options
   } = {}) {
     super(options);
     this.address = serverEndpoint(address);
     this.Link = Link;
-    this.credentials = credentials || new ServerCredentials(this.address);
+    this.credentials =
+      credentials ||
+      new ServerCredentials(this.address, {profileName: () => this.look?.name});
+    this.preferences = networkPreferences(network);
     this.onQueue = onQueue;
     this.dedicated = true;
     this.role = 'guest';
@@ -55,7 +60,7 @@ export class DedicatedRoom extends PartyRoom {
     if (this.recovering) {
       if (now >= this.recoveryDeadline) {
         this.fail(
-          'Reconnection timed out after 20 seconds. The lobby has ended.',
+          'Reconnection timed out after 20 seconds. The lobby has ended.'
         );
         return;
       }
@@ -102,7 +107,12 @@ export class DedicatedRoom extends PartyRoom {
   create(options, look) {
     this.options = serverOptions(options);
     this.look = appearance(look);
-    this.startConnection({t: 'server-create', options: this.options});
+    this.preferences = networkPreferences(options?.network || this.preferences);
+    this.startConnection({
+      t: 'server-create',
+      options: this.options,
+      network: this.preferences,
+    });
   }
   matchmake(look, options = {}, network = {}) {
     this.matchmade = true;
@@ -118,7 +128,11 @@ export class DedicatedRoom extends PartyRoom {
   join(code, look) {
     this.code = parseServerInvite(code).code;
     this.look = appearance(look);
-    this.startConnection({t: 'server-join', code: this.code});
+    this.startConnection({
+      t: 'server-join',
+      code: this.code,
+      network: this.preferences,
+    });
   }
   startConnection(request) {
     this.change('connecting');
@@ -127,7 +141,7 @@ export class DedicatedRoom extends PartyRoom {
     this.later(() => {
       if (!this.admitted)
         this.fail(
-          'The dedicated server did not admit this connection. Check its URL and invite.',
+          'The dedicated server did not admit this connection. Check its URL and invite.'
         );
     }, 160000);
   }
@@ -139,6 +153,19 @@ export class DedicatedRoom extends PartyRoom {
     try {
       await this.credentials.checkVersion?.();
       if (!current()) return;
+      if (
+        this.credentials.regionalRouting &&
+        ['server-queue', 'server-create', 'server-join'].includes(request.t) &&
+        !this.routesMeasured
+      ) {
+        this.routesMeasured = true;
+        const routes = await measureRegionalRoutes(this.address, {
+          fetcher: this.credentials.fetcher,
+        }).catch(() => ({}));
+        if (!current()) return;
+        this.preferences = networkPreferences({...this.preferences, routes});
+        request = {...request, network: this.preferences};
+      }
       const ticket = await this.credentials.ticket();
       if (!current()) return;
       this.request = request;
@@ -166,7 +193,7 @@ export class DedicatedRoom extends PartyRoom {
       if (this.recovering) this.recoverLink();
       else
         this.fail(
-          'Could not authenticate with the secure server. Check its URL; a free server may need a minute to wake.',
+          'Could not authenticate with the secure server. Check its URL; a free server may need a minute to wake.'
         );
     }
   }
@@ -189,7 +216,50 @@ export class DedicatedRoom extends PartyRoom {
     }, 5000);
   }
   serverPacket(packet) {
+    if (packet.t === 'server-relocate') {
+      this.relocate(packet);
+      return;
+    }
+    if (
+      packet.t === 'party-competition-result' &&
+      packet.matchId === this.matchId &&
+      this.sim &&
+      [0, 1].includes(packet.winner) &&
+      [0, 1].includes(packet.forfeitTeam)
+    ) {
+      this.sim.competitiveResult = {
+        winner: packet.winner,
+        forfeitTeam: packet.forfeitTeam,
+      };
+      this.change();
+      return;
+    }
+    if (packet.t === 'server-diagnostics') {
+      const info = this.link?.connectionInfo;
+      if (info) {
+        for (const field of [
+          'callbackP95Ms',
+          'discardedMs',
+          'snapshotDrops',
+          'processingMs',
+          'inputQueueMs',
+        ])
+          if (
+            Number.isFinite(packet[field]) &&
+            packet[field] >= 0 &&
+            packet[field] <= 1e9
+          )
+            info[field] = packet[field];
+      }
+      return;
+    }
     if (packet.t === 'server-authenticated') {
+      Object.assign(this.link?.connectionInfo || {}, {
+        authorityRole: packet.authorityRole,
+        requestedRegion: packet.region,
+        placement:
+          packet.authorityRole === 'node' ? 'configured' : 'best-effort',
+      });
       if (packet.build !== NET_BUILD) {
         this.versionError = versionMismatch(packet.serverBuild || packet.build);
         this.fail(this.versionError.message);
@@ -211,6 +281,10 @@ export class DedicatedRoom extends PartyRoom {
       this.measureAt !== null
     ) {
       this.measureSamples.push(this.clock() - this.measureAt);
+      if (Number.isFinite(packet.processingMs) && packet.processingMs >= 0)
+        Object.assign(this.link?.connectionInfo || {}, {
+          processingMs: packet.processingMs,
+        });
       this.measureAt = null;
       if (this.measureSamples.length < 3) {
         this.later(() => this.measure(), 50);
@@ -223,7 +297,7 @@ export class DedicatedRoom extends PartyRoom {
         this.fail(
           'Server ping ' +
             report.ping +
-            ' ms exceeds your enforced limit. Choose Warn and Connect or another server.',
+            ' ms exceeds your enforced limit. Choose Warn and Connect or another server.'
         );
         return;
       }
@@ -246,7 +320,7 @@ export class DedicatedRoom extends PartyRoom {
       }
       this.fail(
         packet.message ||
-          'The dedicated server could not admit this connection.',
+          'The dedicated server could not admit this connection.'
       );
       return;
     }
@@ -280,6 +354,7 @@ export class DedicatedRoom extends PartyRoom {
       return;
     }
     if (packet.t === 'server-welcome') {
+      this.relocating = false;
       if (
         packet.build !== NET_BUILD ||
         typeof packet.key !== 'string' ||
@@ -324,11 +399,74 @@ export class DedicatedRoom extends PartyRoom {
     }
     this.receiveGuest(packet);
   }
+  relocate(packet) {
+    try {
+      if (
+        packet.build !== NET_BUILD ||
+        !['server-resume', 'server-join'].includes(packet.request?.t)
+      )
+        throw Error('Invalid regional transfer.');
+      const next = serverEndpoint(packet.address),
+        old = new URL(this.address),
+        url = new URL(next);
+      if (
+        url.origin !== old.origin ||
+        !(
+          url.pathname === '/multiplayer' ||
+          /^\/matches\/(oceania|asia|europe|uswest|useast)\/[a-f0-9-]{36}\/multiplayer$/.test(
+            url.pathname
+          )
+        )
+      )
+        throw Error('The regional transfer left the secure game server.');
+      const code = serverCode(packet.request.code);
+      this.credentials.adopt(next, packet.session);
+      this.dialGeneration = (this.dialGeneration || 0) + 1;
+      this.link?.close();
+      this.link = null;
+      this.address = next;
+      this.loadGeneration = (this.loadGeneration || 0) + 1;
+      this.matchId =
+        this.pendingMatch =
+        this.presentedMatch =
+        this.loadingArenaMatch =
+          null;
+      this.replica = this.sim = null;
+      this.admitted = false;
+      this.recovering = false;
+      this.preparing = false;
+      this.members = [];
+      this.chat.clear();
+      this.quality = new ConnectionQuality();
+      this.relocating = true;
+      this.code = code;
+      this.onQueue({
+        phase: 'preparing',
+        reason: 'Connecting everyone to the regional match…',
+      });
+      this.change('transferring');
+      this.dial({...packet.request, code});
+      this.later(() => {
+        if (this.relocating && !this.closed)
+          this.fail(
+            'The regional match connection timed out. Please search again.'
+          );
+      }, 45000);
+    } catch (error) {
+      this.fail(
+        error.message || 'The regional transfer could not be verified.'
+      );
+    }
+  }
   queueParty(options, network) {
     return this.link?.send({
       t: 'squad-search',
       options: serverOptions(options),
-      network: networkPreferences(network),
+      network: networkPreferences({
+        ...this.preferences,
+        ...network,
+        routes: network?.routes || this.preferences.routes,
+      }),
     });
   }
   cancelPartyQueue() {
@@ -359,7 +497,7 @@ export class DedicatedRoom extends PartyRoom {
     if (this.closed) return;
     if (!this.admitted) {
       this.fail(
-        'The server connection was interrupted. Please search or join again.',
+        'The server connection was interrupted. Please search or join again.'
       );
       return;
     }

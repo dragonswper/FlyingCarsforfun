@@ -1,0 +1,53 @@
+{
+  "workload": "5000 fixed 120 Hz ticks, 8 humans, redundant input at 60 Hz and binary snapshots; CPU only, no renderer/network",
+  "baselineCommit": "e5b89953403f94bbd896bdddd1d2b45cf599a045",
+  "comparison": "Two alternating baseline/current repetitions on the same cloud workspace after browser tests completed. Each repetition contains three runs. CPU time is not FPS, Cloudflare performance or Australian Internet latency.",
+  "before": [
+    {
+      "ticksPerRun": 5000,
+      "players": 8,
+      "runsMs": [
+        609.353748,
+        316.0564710000001,
+        256.74718600000006
+      ],
+      "medianMs": 316.0564710000001,
+      "bytesPerRun": 15352952
+    },
+    {
+      "ticksPerRun": 5000,
+      "players": 8,
+      "runsMs": [
+        537.617666,
+        319.98921700000005,
+        267.156886
+      ],
+      "medianMs": 319.98921700000005,
+      "bytesPerRun": 15352952
+    }
+  ],
+  "after": [
+    {
+      "ticksPerRun": 5000,
+      "players": 8,
+      "runsMs": [
+        558.769398,
+        302.525393,
+        254.27935000000014
+      ],
+      "medianMs": 302.525393,
+      "bytesPerRun": 16511368
+    },
+    {
+      "ticksPerRun": 5000,
+      "players": 8,
+      "runsMs": [
+        591.946839,
+        315.467855,
+        267.86870299999987
+      ],
+      "medianMs": 315.467855,
+      "bytesPerRun": 16511368
+    }
+  ]
+}

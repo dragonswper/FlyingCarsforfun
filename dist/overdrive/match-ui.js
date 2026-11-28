@@ -30,8 +30,8 @@ export class MatchOptionsUI {
           s.add(new Option(label, id));
         s.value = String(
           matchRules(
-            prefix === 'solo' ? settings.matchRules : settings.privateRules,
-          )[field],
+            prefix === 'solo' ? settings.matchRules : settings.privateRules
+          )[field]
         );
         l.append(s);
         grid.append(l);
@@ -94,7 +94,7 @@ export class MatchOptionsUI {
     for (const s of form.querySelectorAll('[data-rule]'))
       s.value = String(rules[s.dataset.rule]);
     form.querySelector('[data-bot-style]').value = botStyle(
-      room.options.botStyle,
+      room.options.botStyle
     );
   }
 }
@@ -112,20 +112,25 @@ export class PartyQueueUI {
       panel.className = 'party-queue-panel';
       panel.hidden = true;
       panel.innerHTML =
-        '<div><strong>PLAY TOGETHER</strong><span class="party-queue-status" role="status"></span></div><label><span class="sr-only">Party matchmaking mode</span><select class="party-queue-mode"><option value="doubles">2v2 DOUBLES</option><option value="hoops">2v2 HOOPS</option><option value="duel">1v1 DUEL · SOLO</option></select></label><button type="button" class="party-search">QUEUE TOGETHER</button><button type="button" class="party-search-cancel">CANCEL SEARCH</button>';
+        '<div><strong>PLAY TOGETHER</strong><span class="party-queue-status" role="status"></span></div><label><span class="sr-only">Party matchmaking mode</span><select class="party-queue-mode"><option value="doubles">2v2 DOUBLES</option><option value="hoops">2v2 HOOPS</option><option value="standard">3v3 STANDARD</option><option value="snowday">3v3 SNOW DAY</option><option value="duel">1v1 DUEL · SOLO</option></select></label><label class="party-playlist-field"><span class="sr-only">Party playlist</span><select class="party-queue-playlist"><option value="casual">CASUAL</option><option value="ranked">RANKED</option></select></label><button type="button" class="party-search">QUEUE TOGETHER</button><button type="button" class="party-search-cancel">CANCEL SEARCH</button>';
       panel.querySelector('.party-search').onclick = () => {
         const room = hooks.room();
         room?.queueParty(
           {
-            mode: panel.querySelector('select').value,
+            mode: panel.querySelector('.party-queue-mode').value,
+            playlist: panel.querySelector('.party-queue-playlist').value,
             duration: 300,
             difficulty: settings.difficulty,
           },
-          settings.network,
+          settings.network
         );
       };
       panel.querySelector('.party-search-cancel').onclick = () =>
         hooks.room()?.cancelPartyQueue();
+      for (const select of panel.querySelectorAll('select'))
+        select.addEventListener('change', () =>
+          this.render(hooks.room(), this.lastSim, this.lastStarted)
+        );
       target.append(panel);
       this.panels.push(panel);
     }
@@ -138,11 +143,13 @@ export class PartyQueueUI {
     this.returnButton.onclick = () => hooks.room()?.returnParty();
   }
   render(room, sim, started) {
+    this.lastSim = sim;
+    this.lastStarted = started;
     const q = room?.squadQueue,
       searching = ['searching', 'preparing'].includes(q?.phase),
       owner = room?.squad ? room.squad.owner : room?.canManage,
       eligible =
-        room?.members?.length <= 2 &&
+        room?.members?.length <= 3 &&
         room.members.every((m) => m.connected && m.ready && m.team !== null),
       visible =
         room?.dedicated &&
@@ -153,18 +160,30 @@ export class PartyQueueUI {
     for (const panel of this.panels) {
       panel.hidden = !visible;
       if (!visible) continue;
+      const capacity =
+        {duel: 1, doubles: 2, hoops: 2, standard: 3, snowday: 3}[
+          panel.querySelector('select').value
+        ] || 2;
+      const fits = eligible && room.members.length <= capacity;
+      const ranked = ['duel', 'doubles', 'standard'].includes(
+        panel.querySelector('.party-queue-mode').value
+      );
+      panel.querySelector('.party-playlist-field').hidden = !ranked;
+      if (!ranked)
+        panel.querySelector('.party-queue-playlist').value = 'casual';
       panel.querySelector('.party-search').disabled =
-        !owner || !eligible || searching;
+        !owner || !fits || searching;
       panel.querySelector('.party-search-cancel').hidden = !searching;
       panel.querySelector('.party-search-cancel').disabled = !owner;
-      panel.querySelector('select').disabled = searching || !owner;
+      for (const select of panel.querySelectorAll('select'))
+        select.disabled = searching || !owner;
       panel.querySelector('.party-queue-status').textContent = searching
         ? `${q.reason || 'Searching…'}${q.remaining ? ' · ' + q.remaining + 's' : ''}`
         : q?.phase === 'cancelled'
           ? q.reason
           : eligible
-            ? 'Up to two ready drivers. Your party shares one team.'
-            : 'Choose a team and Ready. Parties of three or more use private matches.';
+            ? 'Choose a playlist that fits your party. Everyone stays on one team.'
+            : 'Choose a team and Ready. Parties of up to three can queue together.';
     }
     const ended =
       started && sim?.phase === 'ended' && room?.dedicated && room.squad;

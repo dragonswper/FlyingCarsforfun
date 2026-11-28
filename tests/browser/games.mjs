@@ -174,6 +174,9 @@ try {
           .first()
           [mobile ? "tap" : "click"]();
         await waitRandom(p, "training");
+        // Let the first scene/shader frame finish before sending a short click
+        // through the software renderer used by this functional test.
+        await p.waitForFunction(() => randomEras.getState().time > 0.5);
         if (!mobile) {
           // Keep synthetic repeated clicks off the HUD. Native pointer-lock
           // movement/attacks are covered in the separate desktop mode case.
@@ -287,6 +290,7 @@ try {
             "random-eras.settings.v2",
             JSON.stringify({
               quality: "low",
+              resolution: 0.5,
               fps: "30",
               attackInput: "click",
               master: 0,

@@ -6,14 +6,35 @@ import {decodeInputFrame} from '../dist/network-protocol.js';
 import {ServerInputs} from '../server/input/player-inputs.mjs';
 import {handleAPI} from '../server/http/api.mjs';
 import {createGameServer} from '../server/index.mjs';
-import {tls,secureFetch} from './helpers/secure-server.mjs';
+import {tls, secureFetch} from './helpers/secure-server.mjs';
 
-test('Node HTTPS returns bounded API errors without dropping the response connection',async t=>{
- const app=createGameServer({tls,tick:false});t.after(()=>app.close());const address=await app.listen(0),base='https://127.0.0.1:'+address.port;
- const response=await secureFetch(base+'/api/session',{method:'POST',body:'x'.repeat(5000)});
- assert.equal(response.status,413);assert.equal((await response.json()).error,'Request too large.');
- assert.equal((await secureFetch(base+'/api/session',{method:'POST'})).status,201);
- const config=await (await secureFetch(base+'/server-config.json')).json();assert.equal(config.capabilities.physicsHz,120);assert.deepEqual(config.capabilities.modes,['duel','doubles','free','training','custom','hoops']);
+test('Node HTTPS returns bounded API errors without dropping the response connection', async (t) => {
+  const app = createGameServer({tls, tick: false});
+  t.after(() => app.close());
+  const address = await app.listen(0),
+    base = 'https://127.0.0.1:' + address.port;
+  const response = await secureFetch(base + '/api/session', {
+    method: 'POST',
+    body: 'x'.repeat(5000),
+  });
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error, 'Request too large.');
+  assert.equal(
+    (await secureFetch(base + '/api/session', {method: 'POST'})).status,
+    201
+  );
+  const config = await (await secureFetch(base + '/server-config.json')).json();
+  assert.equal(config.capabilities.physicsHz, 120);
+  assert.deepEqual(config.capabilities.modes, [
+    'duel',
+    'doubles',
+    'free',
+    'training',
+    'custom',
+    'hoops',
+    'standard',
+    'snowday',
+  ]);
 });
 test('long scheduling stalls have bounded work, fresh publishes and recover short debt', () => {
   const scheduler = new FixedStepScheduler(),
@@ -103,7 +124,7 @@ test('shared API bounds streamed bodies, handles split UTF-8 and binds tickets t
   assert.equal(
     (await handleAPI({...base, path: '/api/session', body: oversized()}))
       .status,
-    413,
+    413
   );
   const bytes = new TextEncoder().encode('{"name":"🎮 Driver"}');
   async function* split() {
@@ -118,6 +139,6 @@ test('shared API bounds streamed bodies, handles split UTF-8 and binds tickets t
   assert.equal(social.data.name, '🎮 Driver');
   assert.equal(
     (await handleAPI({...base, method: 'GET', path: '/api/ticket'})).status,
-    405,
+    405
   );
 });

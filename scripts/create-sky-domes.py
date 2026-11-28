@@ -10,6 +10,7 @@ import math
 import subprocess
 import shutil
 import tempfile
+import sys
 from pathlib import Path
 from mathutils import Vector
 import numpy as np
@@ -38,7 +39,13 @@ SKIES = {
     'skyline': ('#10243e','#5e7a9c','#e5bdad','#c7cad4',.35,180,'moon',.56,1.3),
     'range': ('#315f78','#9dbab2','#f0d8ae','#e5e9d5',.45,0,'sun',.5,-1.3),
     'velocity': ('#292a56','#a18fae','#f4bd8d','#b4a3bd',.30,60,'sun',.15,2.2),
+    'glacier': ('#12334f','#689cae','#d1e8df','#b7d7df',.38,110,'crescent',.48,-.8),
 }
+only = None
+if '--only' in sys.argv:
+    only = sys.argv[sys.argv.index('--only') + 1]
+    if only not in SKIES:
+        raise RuntimeError('Unknown sky: ' + only)
 
 def color(value):
     return np.array([int(value[n:n+2],16)/255 for n in (1,3,5)],dtype=np.float32)
@@ -151,6 +158,8 @@ for polygon in dome.data.polygons:polygon.use_smooth=True
 dome['originalArtwork']=True;dome['purpose']='Camera-centred background only; no collisions';dome['license']='MIT'
 images={}
 for index,id in enumerate(SKIES):
+    if only and id != only:
+        continue
     print('Painting sky:',id,flush=True)
     img=painting(id,index);images[id]=img
     mat=bpy.data.materials.new('Sky_'+id);mat.use_nodes=True
@@ -160,8 +169,8 @@ for index,id in enumerate(SKIES):
     mat.node_tree.links.new(tex.outputs['Color'],emission.inputs['Color'])
     mat.node_tree.links.new(emission.outputs[0],output.inputs['Surface']);dome.data.materials.append(mat)
 
-bpy.context.scene['sky_arenas']=','.join(SKIES)
-bpy.context.scene['description']='Fourteen original packed panoramic sky paintings and the exported unit sphere. Assign a Sky material to the sphere to preview that arena.'
+bpy.context.scene['sky_arenas']=','.join(images)
+bpy.context.scene['description']='Original packed panoramic sky paintings and the exported unit sphere. Assign a Sky material to the sphere to preview that arena.'
 bpy.context.scene.world=bpy.data.worlds.new('Sky_Preview_World')
 bpy.context.scene.view_settings.view_transform='Standard'
 camera_data=bpy.data.cameras.new('Inside_Dome_Preview');camera_data.lens=22;camera_data.clip_start=.001;camera_data.clip_end=5
@@ -169,10 +178,12 @@ camera=bpy.data.objects.new('Inside_Dome_Preview',camera_data);bpy.context.scene
 camera.rotation_euler=Vector((1,0,.3)).to_track_quat('-Z','Y').to_euler();bpy.context.scene.camera=camera
 bpy.context.scene.render.engine='BLENDER_EEVEE_NEXT';bpy.context.scene.render.resolution_x=1024;bpy.context.scene.render.resolution_y=512
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'art/sky-domes.blend'),compress=True)
+source = 'art/' + (only + '-sky.blend' if only else 'sky-domes.blend')
+bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/source),compress=True)
 # Materials/textures are provided separately by the lazy browser sky loader.
 bpy.ops.object.select_all(action='DESELECT');dome.select_set(True);bpy.context.view_layer.objects.active=dome
-bpy.ops.export_scene.gltf(filepath=str(OUT/'sky-dome.glb'),export_format='GLB',use_selection=True,export_materials='NONE',export_texcoords=True,export_extras=True)
+if not only:
+    bpy.ops.export_scene.gltf(filepath=str(OUT/'sky-dome.glb'),export_format='GLB',use_selection=True,export_materials='NONE',export_texcoords=True,export_extras=True)
 
 # Convert the Blender paintings with a small standard image utility. Original
 # packed PNGs remain inside the .blend; only compressed WebP is shipped online.
@@ -190,7 +201,7 @@ files=[]
 for path in sorted(OUT.iterdir()):
     if path.suffix not in ('.glb','.webp'):continue
     data=path.read_bytes();files.append({'file':path.name,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})
-report={'originalArtwork':True,'license':'MIT','blenderVersion':bpy.app.version_string,'source':'art/sky-domes.blend','generator':'scripts/create-sky-domes.py','width':WIDTH,'height':HEIGHT,'arenas':list(SKIES),'files':files}
+report={'originalArtwork':True,'license':'MIT','blenderVersion':bpy.app.version_string,'source':'art/sky-domes.blend','additionalSources':(['art/'+only+'-sky.blend'] if only else []),'generator':'scripts/create-sky-domes.py','width':WIDTH,'height':HEIGHT,'arenas':list(SKIES),'files':files}
 (OUT/'sky-domes.json').write_text(json.dumps(report,indent=2)+'\n')
 print('Sky artwork exported:',sum(file['bytes'] for file in files),'bytes',flush=True)
 temporary.cleanup()

@@ -32,7 +32,7 @@ export function medalFor(drill, seconds) {
 export class AcademyDirector {
   constructor(
     sim,
-    {pack = 'striker', index = 0, progress = {}, onRecord = () => {}} = {},
+    {pack = 'striker', index = 0, progress = {}, onRecord = () => {}} = {}
   ) {
     if (
       sim.options.mode !== 'free' ||
@@ -72,8 +72,8 @@ export class AcademyDirector {
       d.yaw ??
         Math.atan2(
           (d.checkpoints?.[0]?.[0] ?? d.ball[0]) - d.car[0],
-          (d.checkpoints?.[0]?.[2] ?? d.ball[2]) - d.car[1],
-        ),
+          (d.checkpoints?.[0]?.[2] ?? d.ball[2]) - d.car[1]
+        )
     );
     if (d.upsideDown)
       c.q.multiply(new Quaternion().setFromAxisAngle(forward, Math.PI));
@@ -177,39 +177,4 @@ export class AcademyDirector {
     };
   }
 }
-export function practiceBall(sim, kind) {
-  if (
-    sim.options.mode !== 'free' ||
-    sim.options.dedicated ||
-    sim.cars.length !== 1
-  )
-    return false;
-  const car = sim.cars[0],
-    ball = sim.ball,
-    dir = new Vector3(0, 0, 1).applyQuaternion(car.q);
-  dir.y = 0;
-  if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
-  dir.normalize();
-  sim.phase = 'playing';
-  sim.events.length = 0;
-  ball.spin.set(0, 0, 0);
-  ball.q.identity();
-  if (kind === 'pass') {
-    ball.p.copy(car.p).addScaledVector(dir, 16);
-    ball.p.y = C.ballRestHeight;
-    ball.v.copy(dir).multiplyScalar(-12);
-  } else if (kind === 'pop') {
-    ball.p.copy(car.p).addScaledVector(dir, 10);
-    ball.p.y = C.ballRestHeight;
-    ball.v.copy(dir).multiplyScalar(3);
-    ball.v.y = 13;
-  } else if (kind === 'defend') {
-    ball.p.set(0, 4, -10);
-    ball.v.set((car.p.x - ball.p.x) * 0.55, 1, -19);
-  } else if (kind === 'freeze') {
-    ball.v.set(0, 0, 0);
-    ball.spin.set(0, 0, 0);
-  } else return false;
-  sim.prediction.invalidate();
-  return true;
-}
+export {applyBallControl as practiceBall} from '../precision-training/ball-controls.js';

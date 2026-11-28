@@ -1,3 +1,5 @@
+import {PrecisionTrainingUI} from '../precision-training/ui.js';
+import {BALL_ACTIONS} from '../precision-training/ball-controls.js';
 import {Simulation} from '../physics.js';
 import {AcademyDirector, academyProgress, practiceBall} from './director.js';
 import {ACADEMY_PACKS, MEDAL_NAMES} from './catalog.js';
@@ -6,7 +8,7 @@ const storageKey = 'boost-circuit.academy.v1';
 const read = () => {
   try {
     return academyProgress(
-      JSON.parse(localStorage.getItem(storageKey) || '{}'),
+      JSON.parse(localStorage.getItem(storageKey) || '{}')
     );
   } catch {
     return {};
@@ -41,7 +43,7 @@ export class AcademyUI {
       'academy-dialog',
       'Make every touch count',
       '<p class="expansion-description">24 original drills. Pick a pack, chase a gold medal, and retry at your own pace. Progress stays on this browser.</p><div class="academy-packs"></div><p class="expansion-status" role="status"></p>',
-      '<button type="button" class="academy-free">FREE PLAY TOOLS</button><button type="button" class="academy-back">BACK</button>',
+      '<button type="button" class="academy-free">FREE PLAY TOOLS</button><button type="button" class="academy-back">BACK</button>'
     );
     this.catalog.querySelector('.academy-back').onclick = () =>
       this.catalog.close();
@@ -50,19 +52,19 @@ export class AcademyUI {
       'academy-result',
       'Drill complete',
       '<div class="academy-medal" aria-hidden="true">◇</div><p class="academy-result-copy"></p><p class="academy-result-best"></p>',
-      '<button type="button" class="academy-retry">RETRY</button><button type="button" class="academy-next primary">NEXT DRILL</button><button type="button" class="academy-exit">PACKS</button>',
+      '<button type="button" class="academy-retry">RETRY</button><button type="button" class="academy-next primary">NEXT DRILL</button><button type="button" class="academy-exit">PACKS</button>'
     );
     this.result.querySelector('.academy-retry').onclick = () => this.retry();
     this.result.querySelector('.academy-next').onclick = () => this.next();
     this.result.querySelector('.academy-exit').onclick = () => this.exit();
     this.result.addEventListener('close', () => {
-      if (this.active && this.director.status === 'result') this.exit();
+      if (this.director?.status === 'result') this.exit();
     });
     this.tools = mount(
       'practice-dialog',
       'Free play toolbox',
       '<p class="expansion-description">Solo practice only. Set up the next touch without restarting the field.</p><div class="practice-actions"><button type="button" data-ball="pass">PASS TO ME<small>A ground pass toward your car</small></button><button type="button" data-ball="pop">POP IT UP<small>Set up a rising aerial</small></button><button type="button" data-ball="defend">DEFEND A SHOT<small>Return to the blue goal first</small></button><button type="button" data-ball="freeze">STOP BALL<small>Remove the ball’s current velocity</small></button></div><label class="academy-toggle"><input type="checkbox" class="practice-path" checked> SHOW BALL PATH <small>A three-second preview without car contacts</small></label>',
-      '<button type="button" class="practice-resume primary">BACK TO FIELD</button>',
+      '<button type="button" class="practice-resume primary">BACK TO FIELD</button>'
     );
     this.tools.querySelectorAll('[data-ball]').forEach(
       (b) =>
@@ -72,7 +74,7 @@ export class AcademyUI {
             this.tools.close();
             hooks.resume();
           }
-        }),
+        })
     );
     this.tools.querySelector('.practice-path').onchange = (e) =>
       (this.path = e.target.checked);
@@ -92,7 +94,7 @@ export class AcademyUI {
     const launch = node(
       'button',
       'TRAINING ACADEMY · 24 DRILLS',
-      'academy-entry',
+      'academy-entry'
     );
     launch.type = 'button';
     launch.id = 'academy-button';
@@ -117,10 +119,67 @@ export class AcademyUI {
     document.getElementById('pause-dialog').append(pause);
     pause.onclick = () => (this.active ? this.exit() : this.openTools());
     this.pauseButton = pause;
+    this.precision = new PrecisionTrainingUI(view, hooks, {
+      clearAcademy: () => {
+        this.director = null;
+        this.result.close();
+        this.hud.hidden = true;
+        this.guides.hide();
+      },
+      canRecord: () => !this.director,
+      openTools: () => this.openTools(),
+    });
+    const custom = node('button', 'CUSTOM TRAINING PACKS', 'academy-entry');
+    custom.id = 'custom-training-button';
+    custom.type = 'button';
+    launch.after(custom);
+    custom.onclick = () => this.precision.openPacks();
+    const actions = this.tools.querySelector('.practice-actions');
+    actions.replaceChildren();
+    for (const action of BALL_ACTIONS) {
+      const button = node('button', action.name.toUpperCase());
+      button.type = 'button';
+      button.dataset.ball = action.id;
+      button.append(node('small', action.detail));
+      button.onclick = () => {
+        if (this.precision.ball(action.id)) {
+          this.tools.close();
+          hooks.resume();
+        }
+      };
+      actions.append(button);
+    }
+    const extra = node('div', undefined, 'precision-inline-actions');
+    for (const seconds of [2, 5]) {
+      const button = node('button', `REWIND ${seconds}s`);
+      button.type = 'button';
+      button.dataset.practiceRewind = String(seconds);
+      button.onclick = () => {
+        if (this.precision.rewind(seconds)) this.tools.close();
+      };
+      extra.append(button);
+    }
+    const packs = node('button', 'CUSTOM PACKS / EDITOR');
+    packs.type = 'button';
+    packs.id = 'practice-custom-packs';
+    packs.onclick = () => {
+      this.precision.openPacks();
+      this.tools.close();
+    };
+    extra.append(packs);
+    actions.after(extra);
+    const libraryButton = node('button', 'CUSTOM TRAINING PACKS');
+    libraryButton.type = 'button';
+    libraryButton.id = 'academy-custom-packs';
+    libraryButton.onclick = () => {
+      this.precision.openPacks();
+      this.catalog.close();
+    };
+    this.catalog.querySelector('.expansion-footer').prepend(libraryButton);
     this.renderCatalog();
   }
   get active() {
-    return !!this.director;
+    return !!this.director || !!this.precision?.active;
   }
   record(progress) {
     this.progress = academyProgress(progress);
@@ -137,7 +196,7 @@ export class AcademyUI {
       card.append(
         node('span', pack.level, 'expansion-kicker'),
         node('h3', pack.name),
-        node('p', pack.description),
+        node('p', pack.description)
       );
       const drills = node('div', undefined, 'academy-drills');
       for (const [i, d] of pack.drills.entries()) {
@@ -151,8 +210,8 @@ export class AcademyUI {
             'small',
             r?.medal
               ? `${MEDAL_NAMES[r.medal]} · ${r.best.toFixed(2)}s`
-              : 'NO MEDAL YET',
-          ),
+              : 'NO MEDAL YET'
+          )
         );
         b.onclick = () => this.launch(pack.id, i);
         drills.append(b);
@@ -182,7 +241,7 @@ export class AcademyUI {
       if (
         !(await this.hooks.launch(
           sim,
-          () => generation === this.generation && !this.hooks.isOnline(),
+          () => generation === this.generation && !this.hooks.isOnline()
         ))
       )
         return;
@@ -211,6 +270,7 @@ export class AcademyUI {
     }
   }
   worldChanged(sim) {
+    this.precision?.worldChanged(sim);
     if (this.director?.sim !== sim) {
       this.director = null;
       this.hud.hidden = true;
@@ -223,6 +283,7 @@ export class AcademyUI {
       !['free', 'training'].includes(sim.options.mode) || !!sim.options.arcade;
   }
   clear() {
+    this.precision?.clear();
     this.generation++;
     this.director = null;
     this.hud.hidden = true;
@@ -231,7 +292,8 @@ export class AcademyUI {
     this.tools.close();
   }
   retry() {
-    if (!this.active) return;
+    if (this.precision?.active) return this.precision.retry();
+    if (!this.director) return;
     this.director.reset();
     this.result.close();
     this.hooks.resetView();
@@ -239,7 +301,8 @@ export class AcademyUI {
     this.renderHUD();
   }
   next() {
-    if (!this.active) return;
+    if (this.precision?.active) return this.precision.next();
+    if (!this.director) return;
     if (!this.director.next()) {
       this.exit();
       return;
@@ -250,6 +313,7 @@ export class AcademyUI {
     this.renderHUD();
   }
   exit() {
+    if (this.precision?.active) return this.precision.exit();
     this.director = null;
     this.result.close();
     this.hud.hidden = true;
@@ -258,6 +322,7 @@ export class AcademyUI {
     this.open();
   }
   openTools() {
+    if (this.precision?.active) return this.precision.open();
     if (
       this.hooks.isOnline() ||
       this.active ||
@@ -269,7 +334,8 @@ export class AcademyUI {
     this.tools.showModal();
   }
   action(name) {
-    if (!this.active) return false;
+    if (this.precision?.action(name)) return true;
+    if (!this.director) return false;
     if (name === 'reset') {
       this.retry();
       return true;
@@ -281,10 +347,13 @@ export class AcademyUI {
     return false;
   }
   canStep() {
-    return !this.active || this.director.status === 'running';
+    return this.precision?.active
+      ? this.precision.canStep()
+      : !this.director || this.director.status === 'running';
   }
   step(dt) {
-    if (!this.active) return;
+    this.precision?.step(dt);
+    if (!this.director) return;
     this.director.step(dt);
     if (this.director.status === 'result' && !this.result.open) {
       const d = this.director,
@@ -309,6 +378,7 @@ export class AcademyUI {
     }
   }
   renderHUD() {
+    this.precision?.renderHUD();
     const hint = document.querySelector('#practice-tools > span');
     if (hint?.lastChild)
       hint.lastChild.textContent = this.active
@@ -322,7 +392,14 @@ export class AcademyUI {
       this.active ||
       this.hooks.getSim()?.options.mode !== 'free' ||
       !!this.hooks.getSim()?.options.arcade;
-    if (!this.active) return;
+    if (!this.director) {
+      this.hud.hidden = true;
+      this.retryButton.hidden = !this.precision?.active;
+      this.toolsButton.hidden =
+        this.hooks.getSim()?.options.mode !== 'free' ||
+        !!this.hooks.getSim()?.options.arcade;
+      return;
+    }
     const d = this.director;
     this.hud.querySelector('strong').textContent =
       `${d.pack.name} · ${d.index + 1} / 4`;
@@ -339,12 +416,15 @@ export class AcademyUI {
   }
   dispose() {
     this.clear();
+    this.precision?.dispose();
     this.guides.dispose();
     for (const d of [this.catalog, this.result, this.tools]) d.remove();
     this.hud.remove();
   }
   state() {
-    return this.director?.state() ?? null;
+    return this.precision?.active
+      ? this.precision.state()
+      : (this.director?.state() ?? null);
   }
 }
 

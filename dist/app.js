@@ -1,3 +1,7 @@
+import {QueuePracticeUI} from './precision/queue-practice.js';
+import {mountPrecisionUI, TeammateBoostLayer} from './precision-ui/index.js';
+import {normalizeHitboxFamily, setCarHitbox} from './hitboxes.js';
+import {createCompetitionClient, mountCompetitionUI} from './competition/ui.js';
 import {matchRules, botStyle} from './match-rules.js';
 import {garageStyle} from './garage-style.js';
 import {MatchOptionsUI, PartyQueueUI} from './overdrive/match-ui.js';
@@ -84,6 +88,8 @@ const names = {
   hoops: 'HOOPS · 2v2',
   duel: 'DUEL · 1v1',
   doubles: 'DOUBLES · 2v2',
+  standard: 'STANDARD · 3v3',
+  snowday: 'SNOW DAY · 3v3',
   free: 'FREE PLAY',
   training: 'TRAINING',
 };
@@ -111,7 +117,7 @@ try {
   if (data && typeof data === 'object') settings = {...settings, ...data};
 } catch {}
 for (const [name, valid] of Object.entries({
-  mode: ['duel', 'doubles', 'free', 'training'],
+  mode: ['duel', 'doubles', 'standard', 'snowday', 'free', 'training'],
   duration: [120, 300],
   difficulty: Object.keys(BOT_LEVELS),
   quality: ['auto', 'low', 'balanced', 'high', 'ultra', 'mobile'],
@@ -134,6 +140,7 @@ const mobileClient = mobileDevice();
 document.body.classList.toggle('mobile-device', mobileClient);
 settings.matchRules = matchRules(settings.matchRules);
 settings.botStyle = botStyle(settings.botStyle);
+settings.hitboxFamily = normalizeHitboxFamily(settings.hitboxFamily);
 settings.garageStyle = garageStyle(settings.garageStyle);
 settings.touch = touchPreferences(settings.touch);
 settings.hudLayouts = hudPreferences(settings.hudLayouts);
@@ -307,7 +314,7 @@ function syncSettings() {
       ? 'START FREE PLAY'
       : settings.mode === 'training'
         ? 'START TRAINING'
-        : 'CREATE MATCH',
+        : 'CREATE MATCH'
   );
   text(
     'mode-description',
@@ -315,17 +322,17 @@ function syncSettings() {
       ? settings.mode === 'free'
         ? 'Explore the field. Boost is unlimited.'
         : 'Five drills. Fifteen seconds per shot.'
-      : BOT_LEVELS[settings.difficulty]?.description || 'Ready when you are.',
+      : BOT_LEVELS[settings.difficulty]?.description || 'Ready when you are.'
   );
   const fixed = FIXED_FINISH_BODIES.includes(settings.body);
   text('showroom-car', BODY_NAMES[settings.body]);
   text(
     'showroom-paint',
-    fixed ? 'ORIGINAL ARTIST FINISH' : paints[settings.paint].name,
+    fixed ? 'ORIGINAL ARTIST FINISH' : paints[settings.paint].name
   );
   text(
     'paint-name',
-    fixed ? 'ORIGINAL ARTIST FINISH' : paints[settings.paint].name,
+    fixed ? 'ORIGINAL ARTIST FINISH' : paints[settings.paint].name
   );
   document.querySelectorAll('[data-paint]').forEach((button) => {
     button.disabled = fixed;
@@ -333,15 +340,16 @@ function syncSettings() {
   $('paint-dot').style.background = paints[settings.paint].hex;
   text(
     'profile-level',
-    String(1 + Math.floor(settings.xp / 1000)).padStart(2, '0'),
+    String(1 + Math.floor(settings.xp / 1000)).padStart(2, '0')
   );
   text(
     'profile-xp',
-    `${settings.xp.toLocaleString()} XP · ${settings.wins} VICTORIES`,
+    `${settings.xp.toLocaleString()} XP · ${settings.wins} VICTORIES`
   );
   text('profile-name', playerName(settings.username));
   $('profile-progress').style.width = (settings.xp % 1000) / 10 + '%';
   settingsUI?.sync();
+  precisionUI?.sync();
   gamepadUI?.sync();
   applyInterface();
   text('arena-name', arenaName(settings.arena));
@@ -380,7 +388,7 @@ friendsUI = setupFriendsUI({
     close('friends-dialog');
     partyUI.useConnection(
       'server',
-      new URL(friends?.url || settings.serverURL || location.origin).origin,
+      new URL(friends?.url || settings.serverURL || location.origin).origin
     );
     partyUI.render(null);
     partyUI.open();
@@ -483,7 +491,7 @@ function refreshLobbyCars() {
       room.id,
       room.ownerId,
       room.options.maxPeople,
-      true,
+      true
     );
     return;
   }
@@ -492,7 +500,7 @@ function refreshLobbyCars() {
       room.members,
       room.id,
       room.ownerId,
-      room.options.maxPeople,
+      room.options.maxPeople
     );
     if (room.preparing || room.pendingMatch || room.status === 'starting')
       lobbyShowroom.clear(false);
@@ -526,12 +534,12 @@ async function ensureSocialLobby() {
   sharedLobbyPromise = (async () => {
     partyUI.useConnection(
       'server',
-      new URL(friends?.url || settings.serverURL || location.origin).origin,
+      new URL(friends?.url || settings.serverURL || location.origin).origin
     );
     const session = openParty(
       'host',
       {mode: 'custom', maxPeople: 8, duration: 300, arena: settings.arena},
-      {showDialog: false, autoTeam: true},
+      {showDialog: false, autoTeam: true}
     );
     await waitForLobby(session);
     refreshLobbyCars();
@@ -543,12 +551,30 @@ async function ensureSocialLobby() {
     sharedLobbyPromise = null;
   }
 }
-let matchmaking = null;
+let matchmaking = null,
+  queuePractice = false,
+  queueState = {phase: 'idle'},
+  soloLaunch = 0;
+let precisionUI = null,
+  teammateBoost = null,
+  competitionUI = null,
+  competitionClient = null;
 const matchUI = setupMatchmakingUI({
   search: beginMatchmaking,
   cancel: stopMatchmaking,
   preferences: settings,
   save,
+});
+const queuePracticeUI = new QueuePracticeUI({
+  enter: startQueuePractice,
+  cancel: stopMatchmaking,
+  details: () => {
+    if (queuePractice && matchmaking) {
+      paused = true;
+      input.clear();
+      matchUI.open();
+    }
+  },
 });
 const networkUI = setupNetworkUI({
     preferences: settings.network,
@@ -597,7 +623,11 @@ const socialUI = setupSocialUI(settings, {
   save,
   send: (value) => {
     if (room?.connected) return room.sendChat(value);
-    socialUI.receive({name: settings.username, text: value});
+    socialUI.receive({
+      name: settings.username,
+      hitboxFamily: settings.hitboxFamily,
+      text: value,
+    });
     return true;
   },
   profile: (name) => {
@@ -649,9 +679,16 @@ function roomDisconnected(session, reason) {
     dialog('multiplayer-dialog');
   }
 }
-function beginMatchmaking() {
+function beginMatchmaking(requested = {}) {
   if (started) return;
   if (room?.party && room.connected && !room.matchmade) {
+    if (requested.playlist === 'ranked') {
+      for (const panel of document.querySelectorAll('.party-queue-panel')) {
+        panel.querySelector('.party-queue-mode').value = requested.mode;
+        panel.querySelector('.party-queue-playlist').value = 'ranked';
+      }
+      partyQueueUI?.render(room, sim, started);
+    }
     partyUI.render(room);
     partyUI.open();
     return;
@@ -665,8 +702,31 @@ function beginMatchmaking() {
   close('multiplayer-dialog');
   sound.start();
   let current;
-  const route = matchUI.selection(),
-    Queue = route.kind === 'server' ? DedicatedMatchmaker : Matchmaker;
+  const route = {
+    ...matchUI.selection(),
+    ...(['duel', 'doubles', 'standard', 'snowday', 'hoops'].includes(
+      requested?.mode
+    )
+      ? {
+          mode: requested.mode,
+          kind: 'server',
+          address: requested.address || settings.serverURL || location.origin,
+          playlist: requested.playlist === 'ranked' ? 'ranked' : 'casual',
+        }
+      : {}),
+  };
+  if (
+    route.kind === 'server' &&
+    ['free', 'training'].includes(route.mode) &&
+    !route.sharedPractice
+  ) {
+    launchLocalPractice(route.mode);
+    return;
+  }
+  if ($('search-mode')) $('search-mode').value = route.mode;
+  if ($('search-playlist'))
+    $('search-playlist').value = route.playlist || 'casual';
+  const Queue = route.kind === 'server' ? DedicatedMatchmaker : Matchmaker;
   current = new Queue({
     address: route.address,
     prepareBodies: (bodies, options) =>
@@ -674,17 +734,34 @@ function beginMatchmaking() {
         current.session,
         bodies,
         options,
-        () => matchmaking === current || room === current.session,
+        () => matchmaking === current || room === current.session
       ),
     prepare: (session) =>
       prepareMatchView(
         view,
         session.options,
         () => prepareRoomVehicles(session, (body) => view.ensureBody(body)),
-        () => !session.closed && (matchmaking === current || room === session),
+        () => !session.closed && (matchmaking === current || room === session)
       ),
     onChange: (state) => {
-      if (matchmaking === current) matchUI.render(state);
+      if (matchmaking === current) {
+        queueState = state;
+        matchUI.render(state);
+        queuePracticeUI.render(state, queuePractice);
+        if (queuePractice && ['preparing', 'starting'].includes(state.phase)) {
+          paused = true;
+          input.clear();
+        }
+        if (queuePractice && ['cancelled', 'update'].includes(state.phase)) {
+          queuePractice = false;
+          queuePracticeUI.hide();
+          paused = false;
+          feed(
+            state.reason ||
+              'Search stopped. Local free play is still available.'
+          );
+        }
+      }
     },
     onRoomChange: (state) => {
       if (state.party) partyUI.render(state);
@@ -706,6 +783,8 @@ function beginMatchmaking() {
       }
       room = session;
       matchmaking = null;
+      queuePractice = false;
+      queuePracticeUI.hide();
       presentMatch(newSim);
       if (document.hidden) pause();
     },
@@ -716,11 +795,13 @@ function beginMatchmaking() {
           view,
           options,
           undefined,
-          () => matchmaking === current,
+          () => matchmaking === current
         );
         if (matchmaking !== current) return;
         matchmaking = null;
         room = null;
+        queuePractice = false;
+        queuePracticeUI.hide();
         presentMatch(new Simulation(options));
         feed(reason + ' Playing against a bot.');
         if (document.hidden) pause();
@@ -744,29 +825,97 @@ function beginMatchmaking() {
       paint: settings.paint,
       style: settings.garageStyle,
       name: settings.username,
-      style: settings.garageStyle,
+      hitboxFamily: settings.hitboxFamily,
     },
     {
       mode: route.mode,
+      playlist: route.playlist || 'casual',
+      hitboxFamily: settings.hitboxFamily,
       arena: route.arena,
       difficulty: settings.difficulty,
       network: settings.network,
-    },
+    }
   );
 }
 function stopMatchmaking() {
+  soloLaunch++;
+  const warming = queuePractice;
+  queuePractice = false;
+  queuePracticeUI.hide();
+  if (warming) {
+    paused = false;
+    input?.clear();
+    view.sync(sim, paints[settings.paint].hex, settings.body);
+    feed('SEARCH CANCELLED · LOCAL FREE PLAY');
+  }
   const current = matchmaking;
   matchmaking = null;
   current?.cancel();
   close('matchmaking-dialog');
   $('open-online').focus();
 }
+async function launchLocalPractice(mode = 'free') {
+  const generation = ++soloLaunch;
+  matchUI.render({phase: 'preparing', reason: 'Preparing local practice…'});
+  const world = new Simulation({
+    mode,
+    arena: settings.arena,
+    hitboxFamily: settings.hitboxFamily,
+  });
+  try {
+    const ready = await prepareMatchView(
+      view,
+      world.options,
+      () => view.ensureBody(settings.body),
+      () => generation === soloLaunch && !started
+    );
+    if (!ready || generation !== soloLaunch) return;
+    sound.start();
+    presentMatch(world);
+    feed('LOCAL PRACTICE · NO SERVER DELAY');
+  } catch {
+    if (generation === soloLaunch)
+      matchUI.render({
+        phase: 'cancelled',
+        reason: 'The practice field could not load. Try again.',
+      });
+  }
+}
+async function startQueuePractice() {
+  const current = matchmaking;
+  if (!current || current.finished || started) return;
+  const world = new Simulation({
+    mode: 'free',
+    arena: settings.arena,
+    hitboxFamily: settings.hitboxFamily,
+  });
+  try {
+    const ready = await prepareMatchView(
+      view,
+      world.options,
+      () => view.ensureBody(settings.body),
+      () => matchmaking === current && !current.finished && !started
+    );
+    if (!ready || matchmaking !== current || current.finished || started)
+      return;
+    queuePractice = true;
+    sound.start();
+    presentMatch(world);
+    queuePracticeUI.render(queueState, true);
+  } catch {
+    if (matchmaking === current)
+      matchUI.render({
+        phase: 'searching',
+        reason: 'Free play could not load. Your search continues.',
+      });
+  }
+}
 function openMatchmaking() {
   if (started) return;
   if (room?.party && room.connected && !room.matchmade) {
     partyUI.render(
       room,
-      'Your shared lobby is ready. The host can start a match here.',
+      'Your shared lobby is ready. The host can start a match here.'
     );
     partyUI.open();
     return;
@@ -778,7 +927,7 @@ function prepareSessionView(
   session,
   bodies,
   options,
-  current = () => room === session,
+  current = () => room === session
 ) {
   const code = session?.code,
     generation = session?.loadGeneration;
@@ -792,7 +941,7 @@ function prepareSessionView(
       !session.closed &&
       session.code === code &&
       session.loadGeneration === generation &&
-      current(),
+      current()
   );
 }
 function prepareRoomBodies(session, retry = false) {
@@ -806,9 +955,9 @@ function prepareRoomBodies(session, retry = false) {
         () => {
           if (room === session) roomUI.render(session);
         },
-        retry,
+        retry
       ),
-    () => room === session && !session.closed,
+    () => room === session && !session.closed
   );
 }
 async function prepareSavedBody() {
@@ -821,8 +970,8 @@ async function prepareSavedBody() {
               ' · ' +
               Math.round((event.loaded / event.total) * 100) +
               '%'
-          : 'Loading ' + BODY_NAMES[settings.body] + '…',
-      ),
+          : 'Loading ' + BODY_NAMES[settings.body] + '…'
+      )
     );
   } catch {
     settings.body = 'fennec';
@@ -857,7 +1006,7 @@ async function chooseBody(body) {
             BODY_NAMES[body] +
             ' · ' +
             Math.round((event.loaded / event.total) * 100) +
-            '%',
+            '%'
         );
     });
     if (request !== bodySelection || started) return;
@@ -870,6 +1019,7 @@ async function chooseBody(body) {
         paint: settings.paint,
         style: settings.garageStyle,
         name: settings.username,
+        hitboxFamily: settings.hitboxFamily,
       });
       await lobbyShowroom?.sync(room);
     } else {
@@ -882,7 +1032,7 @@ async function chooseBody(body) {
     if (request === bodySelection)
       text(
         'garage-status',
-        'The vehicle could not load. Select it again to retry.',
+        'The vehicle could not load. Select it again to retry.'
       );
   } finally {
     if (request === bodySelection)
@@ -939,23 +1089,28 @@ function openParty(role, value, {showDialog = true, autoTeam = false} = {}) {
       onDisconnect: (reason) => roomDisconnected(session, reason),
     };
     session = dedicated
-      ? new DedicatedRoom({...callbacks, address})
+      ? new DedicatedRoom({...callbacks, address, network: settings.network})
       : new PartyRoom(callbacks);
     room = session;
     if (dedicated) partyUI.useConnection('server', session.address);
     if (role === 'host')
-      session.create(value, {
-        body: settings.body,
-        paint: settings.paint,
-        style: settings.garageStyle,
-        name: settings.username,
-      });
+      session.create(
+        {...value, network: settings.network},
+        {
+          body: settings.body,
+          paint: settings.paint,
+          style: settings.garageStyle,
+          name: settings.username,
+          hitboxFamily: settings.hitboxFamily,
+        }
+      );
     else
       session.join(value, {
         body: settings.body,
         paint: settings.paint,
         style: settings.garageStyle,
         name: settings.username,
+        hitboxFamily: settings.hitboxFamily,
       });
     return session;
   } catch (error) {
@@ -1012,6 +1167,7 @@ function openRoom(role, value) {
       paint: settings.paint,
       style: settings.garageStyle,
       name: settings.username,
+      hitboxFamily: settings.hitboxFamily,
     });
   else
     session.join(value, {
@@ -1019,6 +1175,7 @@ function openRoom(role, value) {
       paint: settings.paint,
       style: settings.garageStyle,
       name: settings.username,
+      hitboxFamily: settings.hitboxFamily,
     });
 }
 const sound = new GameSound(
@@ -1041,7 +1198,7 @@ const sound = new GameSound(
       grounded: car?.grounded !== false,
       drift: !!audioControls.drift,
     };
-  },
+  }
 );
 function feed(message) {
   text('event-feed', message);
@@ -1061,11 +1218,11 @@ function renderScore() {
       ? room.dedicated
         ? 'ONLINE MATCH'
         : 'PRIVATE MATCH'
-      : 'LOCAL MATCH',
+      : 'LOCAL MATCH'
   );
   text(
     'score-rules',
-    `GOAL +${MATCH_POINTS.goal} · ASSIST +${MATCH_POINTS.assist} · SAVE +${MATCH_POINTS.save} · SHOT +${MATCH_POINTS.shot}`,
+    `GOAL +${MATCH_POINTS.goal} · ASSIST +${MATCH_POINTS.assist} · SAVE +${MATCH_POINTS.save} · SHOT +${MATCH_POINTS.shot}`
   );
   const signature = sim.cars
     .map((c) =>
@@ -1078,7 +1235,7 @@ function renderScore() {
         c.assists,
         c.saves,
         c.shots,
-      ].join(':'),
+      ].join(':')
     )
     .join('|');
   if (signature === scoreSignature) return;
@@ -1123,7 +1280,7 @@ function toggleCamera() {
         ? 'FREE LOOK · ' +
           bindingName(settings.bindings.recenter) +
           ' / R3 RECENTERS'
-        : 'CAR CAM · MIDDLE-MOUSE DRAG / RIGHT STICK TO LOOK',
+        : 'CAR CAM · MIDDLE-MOUSE DRAG / RIGHT STICK TO LOOK'
   );
 }
 function action(name) {
@@ -1186,7 +1343,7 @@ async function startBotRematch() {
       view,
       options,
       undefined,
-      () => started && sim === previous && !online(),
+      () => started && sim === previous && !online()
     );
     if (started && sim === previous && !online())
       presentMatch(new Simulation(options));
@@ -1199,7 +1356,7 @@ async function startBotRematch() {
     }
   }
 }
-function start() {
+async function start() {
   if (arcadeUI?.active) {
     arcadeUI.retry();
     return;
@@ -1226,17 +1383,33 @@ function start() {
   settings.duration = Number($('duration').value);
   settings.difficulty = $('difficulty').value;
   save();
-  presentMatch(
-    new Simulation({
-      mode: settings.mode,
-      duration: settings.duration,
-      difficulty: settings.difficulty,
-      arena: settings.arena,
-      ...(['free', 'training'].includes(settings.mode)
-        ? {}
-        : matchOptions.read('solo')),
-    }),
-  );
+  const world = new Simulation({
+    mode: settings.mode,
+    duration: settings.duration,
+    difficulty: settings.difficulty,
+    arena: settings.mode === 'snowday' ? 'glacier' : settings.arena,
+    hitboxFamily: settings.hitboxFamily,
+    ...(['free', 'training'].includes(settings.mode)
+      ? {}
+      : matchOptions.read('solo')),
+  });
+  const generation = ++soloLaunch;
+  $('play-button').disabled = true;
+  try {
+    if (
+      await prepareMatchView(
+        view,
+        world.options,
+        () => view.ensureBody(settings.body),
+        () => generation === soloLaunch
+      )
+    )
+      presentMatch(world);
+  } catch {
+    feed('The field could not load. Select it again to retry.');
+  } finally {
+    $('play-button').disabled = false;
+  }
 }
 function clearScoreToast() {
   clearTimeout(scoreToastTimer);
@@ -1258,6 +1431,10 @@ function presentMatch(newSim) {
   clearScoreToast();
   renderPacer.reset();
   sim = newSim;
+  if (!online() && !sim.options.replay) {
+    setCarHitbox(sim.cars[0], settings.hitboxFamily);
+    sim.options.hitboxFamily = settings.hitboxFamily;
+  }
   if (!online() && !sim.options.replay)
     sim.cars[0].playerName = settings.username;
   closeAll();
@@ -1278,11 +1455,14 @@ function presentMatch(newSim) {
     body: settings.body,
     paint: settings.paint,
     name: settings.username,
+    hitboxFamily: settings.hitboxFamily,
     style: settings.garageStyle,
   });
   $('hud').dataset.mode = sim.options.mode;
+  queuePracticeUI.render(queueState, queuePractice);
   $('hud').dataset.replay = 'false';
   nameplates.hide();
+  teammateBoost?.hide();
   const net = online(),
     guest = net && room.role === 'guest';
   $('restart-button').disabled = guest;
@@ -1290,11 +1470,11 @@ function presentMatch(newSim) {
   text('rematch-button', 'PLAY AGAIN');
   text(
     'leave-button',
-    net ? (room.matchmade ? 'LEAVE MATCH' : 'LEAVE ROOM') : 'EXIT TO MAIN MENU',
+    net ? (room.matchmade ? 'LEAVE MATCH' : 'LEAVE ROOM') : 'EXIT TO MAIN MENU'
   );
   text(
     'menu-button',
-    net ? (room.matchmade ? 'LEAVE MATCH' : 'LEAVE ROOM') : 'EXIT TO MAIN MENU',
+    net ? (room.matchmade ? 'LEAVE MATCH' : 'LEAVE ROOM') : 'EXIT TO MAIN MENU'
   );
   show('party-manage', !!room?.party);
   show('pause-note', net);
@@ -1302,7 +1482,7 @@ function presentMatch(newSim) {
     'pause-note',
     guest
       ? 'The match continues while your menu is open.'
-      : 'You control the match. Pausing also pauses it for your guest.',
+      : 'You control the match. Pausing also pauses it for your guest.'
   );
   show('lobby', false);
   show('hud', true);
@@ -1337,6 +1517,12 @@ function pause() {
 }
 function resume() {
   if (!started) return;
+  // Closing a dialog also emits an asynchronous close event. A second resume
+  // must not clear a driving key pressed immediately after the first one.
+  if (!paused && !document.querySelector('dialog[open]')) {
+    $('arena').focus();
+    return;
+  }
   closeAll();
   paused = false;
   accumulator = 0;
@@ -1346,6 +1532,7 @@ function resume() {
   $('arena').focus();
 }
 function menu(leaveNetwork = true) {
+  soloLaunch++;
   if (sim && replayStudio?.recorder.active) replayStudio.finish(sim);
   arcadeUI?.clear();
   clubhouse?.leaveWorld();
@@ -1354,6 +1541,8 @@ function menu(leaveNetwork = true) {
   clearScoreToast();
   matchmaking?.cancel();
   matchmaking = null;
+  queuePractice = false;
+  queuePracticeUI.hide();
   socialUI.reset();
   if (leaveNetwork) {
     room?.close();
@@ -1367,6 +1556,7 @@ function menu(leaveNetwork = true) {
   closeAll();
   networkUI.render(null, null);
   nameplates.hide();
+  teammateBoost?.hide();
   lobbyUI.home();
   show('hud', false);
   show('replay', false);
@@ -1394,12 +1584,13 @@ function result() {
     p = localCar() || {team: -1, score: 0, touches: 0, goals: 0},
     mode = sim.options.mode,
     practice = ['free', 'training'].includes(mode),
-    winningTeam = sim.score[0] > sim.score[1] ? 0 : 1,
+    winningTeam =
+      sim.competitiveResult?.winner ?? (sim.score[0] > sim.score[1] ? 0 : 1),
     won = winningTeam === p.team;
   const xp = Math.round(
     p.score +
       (practice ? 50 : won ? 250 : 75) +
-      (mode === 'training' ? sim.trainingHits * 75 : 0),
+      (mode === 'training' ? sim.trainingHits * 75 : 0)
   );
   if (!spectator) {
     settings.xp += xp;
@@ -1435,11 +1626,11 @@ function result() {
         ? 'FREE PLAY'
         : winningTeam
           ? 'ORANGE'
-          : 'BLUE',
+          : 'BLUE'
   );
   $('result-dialog').classList.toggle(
     'orange-result',
-    !practice && winningTeam === 1,
+    !practice && winningTeam === 1
   );
   text(
     'result-description',
@@ -1456,7 +1647,7 @@ function result() {
               : ' · PRIVATE MATCH'
             : sim.options.quickplayBots
               ? ' · BOT MATCH'
-              : ''),
+              : '')
   );
   text('result-blue', sim.score[0]);
   text('result-orange', sim.score[1]);
@@ -1469,7 +1660,7 @@ function result() {
     'result-mvp',
     mvp
       ? 'MVP · ' + driverName(mvp, localId()) + ' · ' + mvp.score + ' POINTS'
-      : '',
+      : ''
   );
   text('result-xp', spectator ? 0 : xp + (progression?.xp || 0));
   if (progression?.unlocked.length)
@@ -1479,7 +1670,7 @@ function result() {
         progression.unlocked.slice(0, 2).join(' · ') +
         (progression.unlocked.length > 2
           ? ` · +${progression.unlocked.length - 2} more`
-          : ''),
+          : '')
     );
   if (progression?.unlocked.length) show('result-mvp', true);
   dialog('result-dialog');
@@ -1500,7 +1691,7 @@ function updateHUD() {
   else
     text(
       'clock',
-      `${s.overtime ? '+' : ''}${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
+      `${s.overtime ? '+' : ''}${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
     );
   show('overtime', s.overtime);
   networkUI.render(room, sim);
@@ -1519,7 +1710,7 @@ function updateHUD() {
       ? PAD_BUTTONS[settings.gamepad.buttons.camera]?.split(' / ')[
           controllerUI?.family === 'PLAYSTATION' ? 1 : 0
         ] || '—'
-      : bindingName(settings.bindings.camera),
+      : bindingName(settings.bindings.camera)
   );
   text(
     'chat-toggle-key',
@@ -1527,13 +1718,13 @@ function updateHUD() {
       ? PAD_BUTTONS[settings.gamepad.buttons.chat]?.split(' / ')[
           controllerUI?.family === 'PLAYSTATION' ? 1 : 0
         ] || '—'
-      : 'ENTER / ' + bindingName(settings.bindings.chat),
+      : 'ENTER / ' + bindingName(settings.bindings.chat)
   );
   text(
     'input-device',
     input.controller
       ? controllerUI?.family || 'STANDARD GAMEPAD'
-      : 'KEYBOARD + MOUSE',
+      : 'KEYBOARD + MOUSE'
   );
   if (input.controller) {
     const label = (action) =>
@@ -1553,7 +1744,7 @@ function updateHUD() {
   if (s.mode === 'training')
     text(
       'training-progress',
-      `SHOT ${Math.min(5, s.trainingIndex + 1)} / 5  ·  ${s.drillName}  ·  ${s.trainingHits} COMPLETE`,
+      `SHOT ${Math.min(5, s.trainingIndex + 1)} / 5  ·  ${s.drillName}  ·  ${s.trainingHits} COMPLETE`
     );
   if (online() && room.recovering) {
     text('match-message', 'RECONNECTING');
@@ -1614,7 +1805,7 @@ function handleEvents() {
             : 'BLUE'
           : driverName(
               sim.cars.find((c) => c.id === e.scorer),
-              localId(),
+              localId()
             );
       announce(scorer + ' SCORED!', 1.5, 'goal');
       text('replay-scorer', e.scorer === null ? 'OWN GOAL' : scorer);
@@ -1660,7 +1851,7 @@ function frame(now) {
   }
   controllerUI?.update(now);
   const musicPadDown = Array.from(navigator.getGamepads?.() || []).some((pad) =>
-    pad?.buttons.some((button) => button.pressed),
+    pad?.buttons.some((button) => button.pressed)
   );
   if (musicPadDown && !musicPadHeld) lobbyMusic.unlock();
   musicPadHeld = musicPadDown;
@@ -1677,7 +1868,7 @@ function frame(now) {
   renderPacer.limit = settings.rendering.frameLimit;
   const draw = renderPacer.draw(
     now,
-    !started || paused || !!document.querySelector('dialog[open]'),
+    !started || paused || !!document.querySelector('dialog[open]')
   );
   if (draw) frames++;
   if (fpsTime >= 0.5) {
@@ -1737,7 +1928,7 @@ function frame(now) {
         renderPacer.dt,
         renderPacer.limit
           ? Math.min(renderPacer.limit, renderPacer.mobile ? 60 : 144)
-          : 60,
+          : 60
       );
     const replay =
       sim.phase === 'goal' && !$('replay').hidden && replayFrames.length > 0;
@@ -1745,7 +1936,7 @@ function frame(now) {
       const state = replay
         ? motion.sampleReplay(
             replayFrames,
-            clamp((4 - sim.phaseTime) / 4, 0, 1),
+            clamp((4 - sim.phaseTime) / 4, 0, 1)
           )
         : guest
           ? room.replica.sample(
@@ -1753,12 +1944,12 @@ function frame(now) {
               renderPacer.dt,
               room.hostPaused || room.recovering || sim.phase === 'ended'
                 ? 1
-                : accumulator / C.step,
+                : accumulator / C.step
             ) || motion.sample(1)
           : motion.sample(
               paused || room?.recovering || sim.phase === 'ended'
                 ? 1
-                : accumulator / C.step,
+                : accumulator / C.step
             );
       replayStudio?.capture(replay ? sim.snapshot() : state, sim);
       view.update(
@@ -1766,13 +1957,18 @@ function frame(now) {
         room?.recovering || (paused && !guest) ? 0 : renderPacer.dt,
         false,
         state,
-        replay,
+        replay
       );
+      teammateBoost?.update(view, sim, {
+        enabled:
+          settings.interface.nameplates && !paused && sim.phase !== 'ended',
+        replay,
+      });
       nameplates.update(
         view,
         sim,
         replay,
-        settings.interface.nameplates && !paused && sim.phase !== 'ended',
+        settings.interface.nameplates && !paused && sim.phase !== 'ended'
       );
     }
     if ($('hud').dataset.replay !== String(replay))
@@ -1783,12 +1979,23 @@ function frame(now) {
     }
   } else if (!matchmaking && draw) view.update(sim, renderPacer.dt, true); // Leave the showroom still while finding/preparing a peer.
 
+  if (draw) {
+    precisionUI?.draw();
+    const model = localCar() && view.cars.get(localCar().id);
+    precisionUI?.hitboxView?.update(
+      localCar(),
+      model ? {p: model.root.position, q: model.root.quaternion} : null,
+      precisionUI.showHitbox &&
+        !online() &&
+        (!started || ['free', 'training'].includes(sim.options.mode))
+    );
+  }
   if (draw) clubhouse?.draw(started);
   networkGraph?.update(room, now);
   if (draw)
     academy?.draw(
       sim,
-      started && !online() && !arcadeUI?.active && sim.options.mode === 'free',
+      started && !online() && !arcadeUI?.active && sim.options.mode === 'free'
     );
   sound.update(dt);
   lobbyMusic.update(dt);
@@ -1802,12 +2009,12 @@ function fail(error) {
   text(
     'error-detail',
     'The 3D renderer needs WebGL and browser graphics acceleration. ' +
-      (error?.message || ''),
+      (error?.message || '')
   );
 }
 $('open-online').addEventListener('click', openMatchmaking);
 $('matchmaking-dialog').addEventListener('close', () => {
-  if ($('matchmaking-dialog').open) return;
+  if ($('matchmaking-dialog').open || queuePractice) return;
   const current = matchmaking;
   matchmaking = null;
   current?.cancel();
@@ -1935,14 +2142,14 @@ document.querySelectorAll('dialog').forEach((d) =>
       e.clientY > rect.bottom
     )
       d.close();
-  }),
+  })
 );
 document.querySelectorAll('[data-mode]').forEach((b) =>
   b.addEventListener('click', () => {
     settings.mode = b.dataset.mode;
     save();
     syncSettings();
-  }),
+  })
 );
 for (const id of ['duration', 'difficulty'])
   $(id).addEventListener('change', () => {
@@ -1953,7 +2160,7 @@ for (const id of ['duration', 'difficulty'])
 document
   .querySelectorAll('[data-body]')
   .forEach((button) =>
-    button.addEventListener('click', () => chooseBody(button.dataset.body)),
+    button.addEventListener('click', () => chooseBody(button.dataset.body))
   );
 document.querySelectorAll('[data-paint]').forEach((button) =>
   button.addEventListener('click', () => {
@@ -1967,10 +2174,11 @@ document.querySelectorAll('[data-paint]').forEach((button) =>
           paint: settings.paint,
           style: settings.garageStyle,
           name: settings.username,
+          hitboxFamily: settings.hitboxFamily,
         });
       else view.sync(sim, paints[settings.paint].hex, settings.body);
     }
-  }),
+  })
 );
 $('arena-select').addEventListener('change', async () => {
   if (started) return;
@@ -2079,7 +2287,7 @@ window.addEventListener('pageshow', (event) => {
     } else {
       roomUI.render(
         null,
-        'The room closed when you left this page. Create or join a new room.',
+        'The room closed when you left this page. Create or join a new room.'
       );
       dialog('multiplayer-dialog');
     }
@@ -2108,7 +2316,7 @@ try {
       'loading-progress',
       event.total
         ? `${asset} · ${Math.round((event.loaded / event.total) * 100)}%`
-        : `Loading ${asset}…`,
+        : `Loading ${asset}…`
     );
   }, settings.arena);
   await view.ensureArena(settings.arena, (event) =>
@@ -2117,8 +2325,8 @@ try {
       arenaName(settings.arena) +
         ' · ' +
         Math.round(event.total ? (event.loaded / event.total) * 100 : 0) +
-        '%',
-    ),
+        '%'
+    )
   );
   await prepareSavedBody();
   sim = new Simulation({mode: 'free', arena: settings.arena});
@@ -2145,7 +2353,7 @@ try {
         view,
         world.options,
         () => view.ensureBody(settings.body),
-        current,
+        current
       );
       if (!ready || !current()) return false;
       sound.start();
@@ -2276,7 +2484,7 @@ try {
           view,
           world.options,
           () => view.ensureBody(settings.body),
-          current,
+          current
         )) ||
         !current()
       )
@@ -2293,9 +2501,9 @@ try {
         world.options,
         () =>
           Promise.all(
-            [...new Set(bodies)].map((body) => view.ensureBody(body)),
+            [...new Set(bodies)].map((body) => view.ensureBody(body))
           ),
-        current,
+        current
       )) ||
       !current()
     )
@@ -2312,7 +2520,7 @@ try {
       launchSolo(
         world,
         current,
-        roster.map((p) => p.body),
+        roster.map((p) => p.body)
       ),
     hideHUD: () => {
       show('hud', false);
@@ -2370,6 +2578,7 @@ try {
         body: settings.body,
         paint: settings.paint,
         name: settings.username,
+        hitboxFamily: settings.hitboxFamily,
         style: settings.garageStyle,
       });
       save();
@@ -2390,6 +2599,104 @@ try {
     prompts: (p) => (controllerUI.preferredFamily = p),
     family: () => controllerUI.family,
   });
+  precisionUI = mountPrecisionUI({
+    cameraContainer: $('panel-camera'),
+    controlsContainer: $('panel-controls'),
+    garageContainer: $('garage-dialog').querySelector('.garage-content'),
+    settings,
+    save,
+    scene: view.scene,
+    applyCamera: (camera) => {
+      view.setCamera(camera);
+      settingsUI.sync();
+    },
+    applyControls: (patch) => {
+      input.setPreferences(patch);
+      touch.setPreferences(settings.touch);
+      gamepadUI?.sync?.();
+      settingsUI.sync();
+    },
+    applyHitbox: (family) => {
+      if (started)
+        throw Error('Leave your current match before changing hitbox family.');
+      if (room?.preparing || room?.pendingMatch)
+        throw Error('Wait until match preparation ends.');
+      setCarHitbox(sim.cars[0], family);
+      room?.updateAppearance?.({
+        body: settings.body,
+        paint: settings.paint,
+        style: settings.garageStyle,
+        name: settings.username,
+        hitboxFamily: family,
+      });
+      view.sync(sim, paints[settings.paint].hex, settings.body);
+    },
+  });
+  teammateBoost = new TeammateBoostLayer($('nameplates'));
+  const competitionButton = document.createElement('button');
+  competitionButton.id = 'open-competition';
+  competitionButton.type = 'button';
+  competitionButton.className = 'mode-choice';
+  competitionButton.innerHTML =
+    '<span class="mode-symbol">CUP</span><span><strong>COMPETITIVE & ONLINE CUPS</strong><small>PLACEMENTS · VERIFIED RESULTS · REAL TEAMS</small></span>';
+  $('play-screen')
+    .querySelector('.mode-options, .mode-grid, .mode-select, .mode-choices')
+    ?.append(competitionButton);
+  if (!competitionButton.isConnected)
+    $('play-screen').append(competitionButton);
+  const competitionHome = competitionButton.cloneNode(true);
+  competitionHome.id = 'home-competition';
+  competitionHome.className = 'menu-row';
+  competitionHome.innerHTML =
+    '<span>COMPETITIVE & CUPS<small class="nav-caption">PLACEMENTS · ONLINE TOURNAMENTS</small></span><span class="row-chevron" aria-hidden="true">›</span>';
+  $('open-online').after(competitionHome);
+  competitionHome.addEventListener('click', () => competitionButton.click());
+  competitionButton.addEventListener('click', () => {
+    if (started) {
+      feed('Leave your current match to open Competitive.');
+      return;
+    }
+    const address = settings.serverURL || communityServer || location.origin;
+    try {
+      if (
+        !competitionClient ||
+        competitionClient.address !== new URL(address).origin
+      ) {
+        competitionUI?.dispose();
+        competitionClient?.dispose();
+        competitionClient = createCompetitionClient({address, settings});
+        competitionUI = mountCompetitionUI({
+          client: competitionClient,
+          search: (options) => {
+            competitionUI.close();
+            settings.onlineConnection = 'server';
+            settings.serverURL = options.address;
+            settings.onlineMode = options.mode;
+            save();
+            beginMatchmaking(options);
+            return true;
+          },
+          join: async (admission) => {
+            if (started) throw Error('Leave the current match first.');
+            competitionUI.close();
+            partyUI.useConnection('server', admission.address);
+            const invite =
+              admission.code + '@' + encodeURIComponent(admission.address);
+            const session = openParty('guest', invite, {
+              showDialog: true,
+              autoTeam: false,
+            });
+            await waitForLobby(session);
+            return true;
+          },
+          onOpen: () => !started,
+        });
+      }
+      competitionUI.open().catch((error) => feed(error.message));
+    } catch (error) {
+      feed(error.message);
+    }
+  });
   controllerUI.preferredFamily = settings.promptFamily;
   controllerUI.customRoot = () =>
     replayStudio.active ? replayStudio.toolbar : null;
@@ -2403,7 +2710,7 @@ try {
   if (vehicleWarning) text('menu-help', vehicleWarning);
   Object.defineProperty(window, 'boostCircuit', {
     value: Object.freeze({
-      version: '1.31.0',
+      version: '1.33.0',
       getOverdrive: () =>
         structuredClone({
           assetsError: room?.preparationError || lastPreparationError || null,
@@ -2442,8 +2749,13 @@ try {
       getState: () =>
         structuredClone({
           ...sim.state(localId()),
+          arena: sim.options.arena,
+          ballShape: sim.ball.shape || 'sphere',
+          hitboxFamily: settings.hitboxFamily,
           active: started,
           paused,
+          queuePractice,
+          matchmaking: matchmaking ? {...queueState} : null,
           localPlayerId: localId(),
           network: online()
             ? {role: room.role, hostPaused: room.hostPaused, rtt: room.rtt}

@@ -41,7 +41,7 @@ test('Cloudflare serves authenticated friends, duplicate-name IDs and presence o
   assert.ok(!JSON.stringify(accepted.value).includes(one));
   assert.equal(
     (await call('guessed', {op: 'search', query: 'Test'})).status,
-    401,
+    401
   );
   assert.equal(
     (
@@ -54,13 +54,14 @@ test('Cloudflare serves authenticated friends, duplicate-name IDs and presence o
         body: '{}',
       })
     ).status,
-    403,
+    403
   );
 });
 
 test('the no-card configuration uses Free-compatible SQLite Durable Objects and an HTTPS game on the same origin', async (t) => {
   assert.deepEqual(config.migrations, [
     {tag: 'v1', new_sqlite_classes: ['ArenaService']},
+    {tag: 'v2-match-isolation', new_sqlite_classes: ['MatchService']},
   ]);
   assert.equal(config.vars.MAX_ROOMS, '1');
   assert.equal(config.workers_dev, true);
@@ -80,7 +81,16 @@ test('the no-card configuration uses Free-compatible SQLite Durable Objects and 
   assert.equal(plain.status, 426);
   assert.equal((await h.request('/package.json')).status, 404);
 });
-for (const mode of ['duel', 'doubles', 'free', 'training', 'custom', 'hoops'])
+for (const mode of [
+  'duel',
+  'doubles',
+  'standard',
+  'snowday',
+  'free',
+  'training',
+  'custom',
+  'hoops',
+])
   test(
     'Cloudflare runs ' + mode + ' on the shared authority with late spectators',
     async (t) => {
@@ -96,15 +106,31 @@ for (const mode of ['duel', 'doubles', 'free', 'training', 'custom', 'hoops'])
       assert.equal(owner.sim.options.mode, mode);
       assert.equal(
         owner.sim.options.arena,
-        mode === 'hoops' ? 'skyline' : 'festival',
+        mode === 'hoops'
+          ? 'skyline'
+          : mode === 'snowday'
+            ? 'glacier'
+            : 'festival'
       );
       assert.equal(
         owner.sim.cars.length,
-        ['doubles', 'hoops'].includes(mode) ? 4 : mode === 'duel' ? 2 : 1,
+        ['standard', 'snowday'].includes(mode)
+          ? 6
+          : ['doubles', 'hoops'].includes(mode)
+            ? 4
+            : mode === 'duel'
+              ? 2
+              : 1
       );
       assert.equal(
         owner.sim.cars.filter((car) => car.bot).length,
-        ['doubles', 'hoops'].includes(mode) ? 3 : mode === 'duel' ? 1 : 0,
+        ['standard', 'snowday'].includes(mode)
+          ? 5
+          : ['doubles', 'hoops'].includes(mode)
+            ? 3
+            : mode === 'duel'
+              ? 1
+              : 0
       );
       const watcher = h.client('Spectator');
       watcher.join(owner.invite, watcher.testLook);
@@ -113,19 +139,23 @@ for (const mode of ['duel', 'doubles', 'free', 'training', 'custom', 'hoops'])
       assert.equal(watcher.sim.options.mode, mode);
       assert.equal(
         watcher.sim.options.arena,
-        mode === 'hoops' ? 'skyline' : 'festival',
+        mode === 'hoops'
+          ? 'skyline'
+          : mode === 'snowday'
+            ? 'glacier'
+            : 'festival'
       );
       if (mode === 'training') {
         owner.practice('next');
         await until(
           () =>
             owner.sim.trainingIndex === 1 && watcher.sim.trainingIndex === 1,
-          'authoritative next drill',
+          'authoritative next drill'
         );
         assert.equal(owner.sim.drillName, watcher.sim.drillName);
       }
       assert.deepEqual(h.errors, []);
-    },
+    }
   );
 test('Cloudflare guests drive and chat over verified WSS, then reconnect to the same car while the owner continues', async (t) => {
   const h = await cloudflareServer(t),
@@ -133,7 +163,7 @@ test('Cloudflare guests drive and chat over verified WSS, then reconnect to the 
     match = guest.matchId;
   await until(
     () => owner.sim.phase === 'playing' && guest.sim.phase === 'playing',
-    'kickoff',
+    'kickoff'
   );
   const initial = guest.sim.cars[1].p.clone();
   for (let n = 0; n < 100; n++) {
@@ -145,7 +175,7 @@ test('Cloudflare guests drive and chat over verified WSS, then reconnect to the 
   }
   await until(
     () => guest.sim.cars[1].p.distanceTo(initial) > 0.3,
-    'authoritative movement',
+    'authoritative movement'
   );
   assert.ok(guest.replica.lastSequence > 20);
   assert.ok(Number.isFinite(guest.replica.diagnostics().serverInputQueueMs));
@@ -158,7 +188,7 @@ test('Cloudflare guests drive and chat over verified WSS, then reconnect to the 
   await until(() => guest.recovering, 'socket loss');
   await until(
     () => guest.active && !guest.recovering,
-    'authenticated recovery',
+    'authenticated recovery'
   );
   assert.equal(guest.matchId, match);
   assert.equal(guest.sim.localPlayerId, guest.id);
@@ -196,43 +226,78 @@ test('Cloudflare rejects unauthenticated upgrades, forbidden origins and oversiz
   t.after(() => socket.terminate());
   await new Promise((resolve) => socket.once('open', resolve));
   const reply = new Promise((resolve) =>
-    socket.once('message', (raw) => resolve(JSON.parse(String(raw)))),
+    socket.once('message', (raw) => resolve(JSON.parse(String(raw))))
   );
   socket.send(JSON.stringify({t: 'server-create', build: NET_BUILD}));
   assert.match((await reply).message, /fresh authenticated/);
   assert.equal((await (await h.request('/health')).json()).rooms, 0);
 });
-test('Cloudflare allows lightweight lobbies but reserves only one active free arena', async (t) => {
+test('Cloudflare isolates simultaneous matches while preserving the shared lobby broker', async (t) => {
   const h = await cloudflareServer(t),
     a = h.client('A'),
     b = h.client('B');
-  a.create({mode: 'custom'}, a.testLook);
-  await until(() => a.admitted, 'first lobby');
-  b.create({mode: 'custom'}, b.testLook);
-  await until(() => b.admitted, 'second lightweight lobby');
-  a.chooseTeam(0);
-  a.setReady(true);
-  await until(() => a.self?.team === 0, 'first team');
+  a.create({mode: 'custom', network: {region: 'oceania'}}, a.testLook);
+  b.create({mode: 'custom', network: {region: 'oceania'}}, b.testLook);
+  await until(() => a.admitted && b.admitted, 'both lobbies');
+  for (const client of [a, b]) {
+    client.chooseTeam(0);
+    client.setReady(true);
+  }
+  await until(() => a.self?.team === 0 && b.self?.team === 0, 'teams');
   a.startMatch();
-  await until(() => a.active, 'first arena');
-  b.chooseTeam(0);
-  b.setReady(true);
-  await until(() => b.self?.team === 0, 'second team');
   b.startMatch();
-  await until(() => /arena is in use/.test(b.notice || ''), 'active arena cap');
-  assert.equal(b.active, false);
+  await until(() => a.active && b.active, 'isolated arenas');
+  assert.notEqual(a.address, b.address);
+  assert.match(a.address, /\/matches\/oceania\/[a-f0-9-]{36}\/multiplayer$/);
+  assert.notEqual(a.matchId, b.matchId);
+  const health = await (await h.request('/health')).json();
+  assert.equal(health.rooms, 2, 'public capacity includes regional matches');
+  assert.equal(health.activeMatches, 2);
+  assert.equal(health.brokerRooms, 0, 'broker retains no active physics room');
+  const code = b.code;
   a.close();
-  await until(async () => true, 'departure');
-  for (let n = 0; n < 50; n++) {
-    if ((await (await h.request('/health')).json()).rooms === 1) break;
-    await delay(20);
+  await delay(100);
+  assert.equal(b.active, true);
+  assert.equal(b.code, code);
+  assert.deepEqual(h.errors, []);
+});
+
+test('concurrent regional transfers reserve bounded free capacity and leave the losing lobby usable', async (t) => {
+  const h = await cloudflareServer(t, {bindings: {MAX_MATCHES: '1'}}),
+    a = h.client('Capacity A'),
+    b = h.client('Capacity B');
+  for (const c of [a, b]) {
+    c.create({mode: 'custom', network: {region: 'oceania'}}, c.testLook);
+    await until(() => c.admitted, 'capacity lobby');
+    c.chooseTeam(0);
+    c.setReady(true);
   }
+  await until(
+    () => [a, b].every((c) => c.self?.team === 0 && c.self.ready),
+    'capacity teams'
+  );
+  a.startMatch();
   b.startMatch();
-  await until(() => b.active, 'released arena reused');
-  b.close();
-  for (let n = 0; n < 50; n++) {
-    if ((await (await h.request('/health')).json()).rooms === 0) return;
-    await delay(20);
+  await until(
+    () =>
+      [a, b].some((c) => c.active) &&
+      [a, b].some((c) => /regional match could not start/.test(c.notice || '')),
+    'one isolated match'
+  );
+  const winner = [a, b].find((c) => c.active),
+    waiting = [a, b].find((c) => !c.active);
+  assert.equal(waiting.admitted, true);
+  assert.equal(waiting.closed, false);
+  assert.equal((await (await h.request('/health')).json()).activeMatches, 1);
+  winner.close();
+  for (let n = 0; n < 40; n++) {
+    if ((await (await h.request('/health')).json()).activeMatches === 0) break;
+    await delay(25);
   }
-  assert.fail('Empty lobbies were not released.');
+  waiting.startMatch();
+  await until(
+    () => waiting.active,
+    'waiting lobby can start when capacity releases'
+  );
+  assert.deepEqual(h.errors, []);
 });

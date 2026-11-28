@@ -36,7 +36,13 @@ export async function handleAPI({
       },
     };
   if (method !== 'POST') return reply(405, {error: 'Use POST.'});
-  if (path !== '/api/social' && !service.auth.permit(address))
+  if (
+    path !== '/api/social' &&
+    !service.auth.permit(
+      path === '/api/competition' ? 'competition:' + address : address,
+      path === '/api/competition' ? 360 : 60
+    )
+  )
     return reply(429, {
       error: 'Too many authentication requests. Wait a minute.',
     });
@@ -64,7 +70,22 @@ export async function handleAPI({
     const result = await social.handle(
       data,
       authorization.startsWith('Bearer ') ? authorization.slice(7) : '',
-      address,
+      address
+    );
+    return reply(result.status, result.data);
+  }
+  if (path === '/api/competition') {
+    if (!service.competition)
+      return reply(404, {error: 'Competition is unavailable on this server.'});
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return reply(400, {error: 'Invalid request body.'});
+    }
+    const result = await service.competition.handle(
+      data,
+      authorization.startsWith('Bearer ') ? authorization.slice(7) : ''
     );
     return reply(result.status, result.data);
   }
@@ -84,7 +105,7 @@ export async function handleAPI({
       ticket ? 200 : 401,
       ticket || {
         error: 'Guest session expired. Reconnect to get a new session.',
-      },
+      }
     );
   }
   return reply(404, {error: 'Not found.'});

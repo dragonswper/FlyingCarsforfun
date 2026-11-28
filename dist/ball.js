@@ -1,4 +1,5 @@
-import {HOOPS,hoopsBallContacts} from './hoops-physics.js';
+import {HOOPS, hoopsBallContacts} from './hoops-physics.js';
+import {stepPuck, puckSupport} from './snowday/puck-physics.js';
 import {Vector3 as V, Quaternion as Q} from './vendor/three.module.js';
 import {C, clamp} from './constants.js';
 import {collideArena} from './arena.js';
@@ -7,6 +8,7 @@ const limit = (v, max) => {
   if (length > max) v.multiplyScalar(max / length);
 };
 export function stepBall(ball, dt = C.step, rotate = true) {
+  if (ball.shape === 'puck') return stepPuck(ball, dt);
   ball.v.multiplyScalar(Math.pow(1 - C.ballDrag, dt));
   ball.v.y -= (ball.gravity ?? C.gravity) * dt;
   ball.p.addScaledVector(ball.v, dt);
@@ -14,7 +16,7 @@ export function stepBall(ball, dt = C.step, rotate = true) {
   const hit = collideArena(
     ball,
     radius + C.ballMargin,
-    ball.restitution ?? C.ballRestitution,
+    ball.restitution ?? C.ballRestitution
   );
   if (ball.hoops) hit.impact = Math.max(hit.impact, hoopsBallContacts(ball));
   if (hit.contact) {
@@ -29,8 +31,8 @@ export function stepBall(ball, dt = C.step, rotate = true) {
           C.ballFriction *
             Math.max(
               (1 + (ball.restitution ?? C.ballRestitution)) * hit.impact,
-              (ball.gravity ?? C.gravity) * dt * Math.max(n.y, 0),
-            ),
+              (ball.gravity ?? C.gravity) * dt * Math.max(n.y, 0)
+            )
         ),
         delta = tangent.multiplyScalar(-change / speed);
       ball.v.add(delta);
@@ -45,8 +47,8 @@ export function stepBall(ball, dt = C.step, rotate = true) {
       .premultiply(
         new Q().setFromAxisAngle(
           ball.spin.clone().divideScalar(spin),
-          spin * dt,
-        ),
+          spin * dt
+        )
       )
       .normalize();
   return hit;
@@ -80,12 +82,23 @@ export class BallPrediction {
       gravity: ball.gravity,
       restitution: ball.restitution,
       hoops: ball.hoops,
+      shape: ball.shape,
+      halfThickness: ball.halfThickness,
+      mass: ball.mass,
     });
     this.body.p.copy(ball.p);
     this.body.v.copy(ball.v);
     this.body.spin.copy(ball.spin);
+    this.body.q.copy(ball.q);
     const stationary =
-      ball.v.lengthSq() < 0.0001 && ball.p.y <= (ball.radius??C.ballRadius) + C.ballMargin + 0.001;
+      ball.v.lengthSq() < 0.0001 &&
+      ball.spin.lengthSq() < 0.0001 &&
+      ball.p.y <=
+        (ball.shape === 'puck'
+          ? puckSupport(ball, new V(0, 1, 0))
+          : (ball.radius ?? C.ballRadius)) +
+          C.ballMargin +
+          0.001;
     for (let i = 0; i < this.samples.length; i++) {
       if (i && !stationary)
         for (let tick = 0; tick < 4; tick++) stepBall(this.body, C.step, false);
@@ -98,13 +111,43 @@ export class BallPrediction {
     return this.samples[
       Math.min(
         this.samples.length - 1,
-        Math.max(0, Math.round((seconds + now - this.generatedAt) * 30)),
+        Math.max(0, Math.round((seconds + now - this.generatedAt) * 30))
       )
     ];
   }
-  goalThreat(team, now=this.generatedAt) {
-    const sign=team===0?-1:1,age=Math.max(0,now-this.generatedAt),r=this.body.radius??C.ballRadius;
-    if(this.body.hoops){for(let i=1;i<this.samples.length;i++){const a=this.samples[i-1],b=this.samples[i];if(b.t<age||a.p.y<=HOOPS.height||b.p.y>HOOPS.height||b.v.y>=0)continue;const f=(a.p.y-HOOPS.height)/(a.p.y-b.p.y),x=a.p.x+(b.p.x-a.p.x)*f,z=a.p.z+(b.p.z-a.p.z)*f;if(Math.hypot(x,z-sign*HOOPS.z)<HOOPS.radius-r-HOOPS.tube)return {time:b.t-age,p:b.p};}return null;}
-    for(const sample of this.samples)if(sample.t>=age&&sample.p.z*sign>C.goalScorePlane+r&&Math.abs(sample.p.x)<C.goalWidth-r&&sample.p.y<C.goalHeight-r)return {time:sample.t-age,p:sample.p};return null;
+  goalThreat(team, now = this.generatedAt) {
+    const sign = team === 0 ? -1 : 1,
+      age = Math.max(0, now - this.generatedAt),
+      r = this.body.radius ?? C.ballRadius;
+    if (this.body.hoops) {
+      for (let i = 1; i < this.samples.length; i++) {
+        const a = this.samples[i - 1],
+          b = this.samples[i];
+        if (
+          b.t < age ||
+          a.p.y <= HOOPS.height ||
+          b.p.y > HOOPS.height ||
+          b.v.y >= 0
+        )
+          continue;
+        const f = (a.p.y - HOOPS.height) / (a.p.y - b.p.y),
+          x = a.p.x + (b.p.x - a.p.x) * f,
+          z = a.p.z + (b.p.z - a.p.z) * f;
+        if (Math.hypot(x, z - sign * HOOPS.z) < HOOPS.radius - r - HOOPS.tube)
+          return {time: b.t - age, p: b.p};
+      }
+      return null;
+    }
+    const flatPuck = this.body.shape === 'puck',
+      vertical = flatPuck ? (this.body.halfThickness ?? 0.16) : r;
+    for (const sample of this.samples)
+      if (
+        sample.t >= age &&
+        sample.p.z * sign > C.goalScorePlane + r &&
+        Math.abs(sample.p.x) < C.goalWidth - r &&
+        sample.p.y < C.goalHeight - vertical
+      )
+        return {time: sample.t - age, p: sample.p};
+    return null;
   }
 }

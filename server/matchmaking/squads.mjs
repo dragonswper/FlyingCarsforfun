@@ -55,7 +55,7 @@ export class SquadService {
     if (!group.members.size) this.groups.delete(group.id);
     this.service.queue.remove(
       room,
-      'Party membership changed. Search again when everyone is ready.',
+      'Party membership changed. Search again when everyone is ready.'
     );
     this.info(room);
   }
@@ -83,16 +83,20 @@ export class SquadService {
         service.bindings.delete(player.socket);
       }
       player.socket.send(
-        JSON.stringify({t: 'server-transfer', build: NET_BUILD}),
+        JSON.stringify({t: 'server-transfer', build: NET_BUILD})
       );
       const attached = room.attach(
         player.socket,
         {
           t: 'server-join',
           look,
+          network:
+            player.packet.network ||
+            prior?.entry.member.network ||
+            this.groups.get(squadId)?.network,
           build: service.connections.get(player.socket)?.build || NET_BUILD,
         },
-        player.identity,
+        player.identity
       );
       attached.entry.member.squadId = squadId;
       attached.entry.member.team = Object.hasOwn(player, 'team')
@@ -112,7 +116,7 @@ export class SquadService {
       const group = this.groups.get(id),
         entry = [...room.entries.values()].find(
           (e) =>
-            e.member.authId === group?.owner && e.link?.open && !e.recovering,
+            e.member.authId === group?.owner && e.link?.open && !e.recovering
         );
       if (entry) this.returnParty(room, entry);
     }
@@ -124,11 +128,11 @@ export class SquadService {
     if (!group) group = this.create([entry], entry);
     if (group.owner !== entry.member.authId)
       throw Error(
-        'Your party leader chooses the next match. Leave the party to search alone.',
+        'Your party leader chooses the next match. Leave the party to search alone.'
       );
     const players = [...room.entries.values()]
       .filter(
-        (e) => e.member.squadId === group.id && !e.recovering && e.link?.open,
+        (e) => e.member.squadId === group.id && !e.recovering && e.link?.open
       )
       .map((e) => ({
         socket: e.link.socket,
@@ -140,7 +144,7 @@ export class SquadService {
     players.sort(
       (a, b) =>
         Number(b.identity.id === group.owner) -
-        Number(a.identity.id === group.owner),
+        Number(a.identity.id === group.owner)
     );
     const home = this.service.makeRoom(
       {
@@ -150,7 +154,7 @@ export class SquadService {
         arena: room.options.arena,
       },
       false,
-      true,
+      true
     );
     this.transfer(players, home);
     return home;
@@ -159,7 +163,7 @@ export class SquadService {
     if (room.matchmade) {
       room = this.returnParty(room, entry);
       entry = [...room.entries.values()].find(
-        (e) => e.member.authId === entry.member.authId,
+        (e) => e.member.authId === entry.member.authId
       );
     }
     if (entry.id !== room.ownerId)
@@ -167,9 +171,9 @@ export class SquadService {
     if (room.pendingMatch || (room.matchId && room.sim?.phase !== 'ended'))
       throw Error('Finish this match before searching.');
     const entries = [...room.entries.values()];
-    if (!entries.length || entries.length > 2)
+    if (!entries.length || entries.length > 3)
       throw Error(
-        'Queue with one or two drivers. Larger parties can start a private match.',
+        'Queue with up to three drivers in Standard/Snow Day. Larger groups can start a private match.'
       );
     if (
       entries.some(
@@ -177,30 +181,38 @@ export class SquadService {
           e.recovering ||
           !e.link?.open ||
           e.member.team === null ||
-          !e.member.ready,
+          !e.member.ready
       )
     )
       throw Error(
-        'Everyone must choose a team, connect and select Ready before searching.',
+        'Everyone must choose a team, connect and select Ready before searching.'
       );
     if (this.service.queue.waiting.has(room))
       throw Error('The party is already searching.');
     let group = this.groups.get(entry.member.squadId);
     if (!group || entries.some((e) => e.member.squadId !== group.id))
       group = this.create(entries, entry);
-    const mode = ['doubles', 'hoops'].includes(packet.options?.mode)
+    const mode = ['duel', 'doubles', 'hoops', 'standard', 'snowday'].includes(
+        packet.options?.mode
+      )
         ? packet.options.mode
         : entries.length > 1
           ? 'doubles'
           : 'duel',
       options = serverOptions({...packet.options, mode, rules: undefined});
+    group.network = networkPreferences(packet.network || group.network);
     const players = entries.map((e) => ({
       socket: e.link.socket,
       identity: serviceIdentity(this.service, e.member.authId),
-      packet: {look: e.member.look},
+      packet: {
+        look: e.member.look,
+        network: networkPreferences({
+          ...group.network,
+          routes: e.member.network?.routes,
+        }),
+      },
       squadId: group.id,
     }));
-    group.network = networkPreferences(packet.network || group.network);
     this.service.queue.addParty(room, players, {
       ...packet,
       options,

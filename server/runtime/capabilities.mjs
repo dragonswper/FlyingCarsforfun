@@ -22,5 +22,11 @@ export const CAPABILITIES = Object.freeze({
     'private-mutators',
     'hoops',
     'adaptive-snapshots',
+    'regional-matches',
+    'competitive-ladder',
+    'online-cups',
+    'standard-3v3',
+    'snowday',
+    'hitbox-families',
   ]),
 });

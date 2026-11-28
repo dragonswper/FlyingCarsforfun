@@ -3,6 +3,9 @@
   "license": "MIT",
   "blenderVersion": "4.3.2",
   "source": "art/sky-domes.blend",
+  "additionalSources": [
+    "art/glacier-sky.blend"
+  ],
   "generator": "scripts/create-sky-domes.py",
   "width": 1024,
   "height": 512,
@@ -20,7 +23,8 @@
     "orbital",
     "skyline",
     "range",
-    "velocity"
+    "velocity",
+    "glacier"
   ],
   "files": [
     {
@@ -47,6 +51,11 @@
       "file": "festival.webp",
       "bytes": 10486,
       "sha256": "d9063a04ff57f74845bcfbd2577d63be049cf9580c1e07fb87f1150eec99d903"
+    },
+    {
+      "file": "glacier.webp",
+      "bytes": 7344,
+      "sha256": "e430db0cfbef9f677d8bef50c50442fb5030d101b93153e164e1cd898e5ed403"
     },
     {
       "file": "halloween.webp",

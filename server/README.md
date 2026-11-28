@@ -14,6 +14,7 @@ input/      Validated 120 Hz control timeline
 auth/       Anonymous guest sessions and single-use origin-bound tickets
 admin/      PIN verification, expiring email codes and private operational APIs
 matchmaking/ Whole-party tickets, team packing, socket transfers and 60-second bot fallback
+competition/ Authenticated ranked records, online cup brackets and trusted match admission
 social/     Profiles, friends, presence, invitations and lobby discovery
 storage/    Serialized atomic Node profile persistence
 cli.mjs     Standalone configuration and graceful shutdown
@@ -21,7 +22,7 @@ cli.mjs     Standalone configuration and graceful shutdown
 
 `GameService` owns the squad registry. `SquadCoordinator` preserves authenticated
 membership while moving live sockets between lobby and match sessions. Queue
-packing places a two-person party on one team; arrivals, role changes and
+packing places parties of up to three on one team; arrivals, role changes and
 connection loss cancel its ticket. Only its leader can search or move the group.
 Public searches use regulation rules. Private Custom/Hoops options are normalized
 by the same whitelist used by browser prediction.
@@ -49,7 +50,45 @@ retain their existing validation and bounded sizes.
 `FileProfileStore.transaction` serializes commits before cloning the draft. A
 failed transaction does not block subsequent saves; successful snapshots replace
 the private 0600 profile file by atomic rename. Cloudflare continues using its
-existing SQLite Durable Object storage. No migration or paid service is added.
+existing SQLite Durable Object storage. The additive `v2-match-isolation` migration
+creates a separate SQLite-backed MatchService class. It preserves the original
+ArenaService name and its existing friends/admin data; no paid service is added.
+
+## Regional match isolation (1.33)
+
+Cloudflare's existing named ArenaService remains the broker for profiles, friends,
+admin, queues and authoritative competition records. Each active match transfers
+over the same WSS origin to its own fresh MatchService Durable Object. Transfer
+tickets are short-lived, imported server-side and sent over the authenticated
+socket; admission validates ownership and reconnect identity. Late spectators use
+the broker's directory; parties return to the broker after the match. Solo free
+play is local unless shared practice is explicitly selected.
+
+The directory persists bounded routing/ownership leases in its own storage key;
+it excludes room tokens. Match objects renew every 30 seconds. A broker restart
+retains live invites/capacity, while abandoned routes expire after two minutes.
+Pending transfers reserve capacity before asynchronous admission starts.
+
+`MAX_MATCHES=4` bounds active regional objects in the default free deployment.
+`MAX_ROOMS=1` bounds active rooms within each match object. This is an application
+capacity limit, not a promise of free quota availability. Node uses the same
+session implementation but runs rooms in its existing process; it does not gain
+multiple CPU threads from the Cloudflare adapter.
+
+All players submit bounded median regional probe measurements. A common explicit
+region wins; otherwise the complete candidate route with the smallest worst
+player latency wins (average breaks ties). Fresh object IDs request `oc`, `apac`,
+`weur`, `wnam` or `enam` placement. Provider placement is best effort. Neither a
+probe label nor the ingress `colo` proves a match's physical city.
+
+Ranked and casual queues are separate. Ranked times out without bots; distinct
+verified device profiles must fill every team slot. Only internal simulation
+callbacks can begin/complete ranked or cup records. Clients cannot submit scores.
+Cup rosters and teams are fixed server-side; an authoritative end/forfeit advances
+the bracket. Records use bounded `competition:` storage keys separate from social
+and admin data. Device profiles are pseudonymous, not verified real-world people;
+clearing browser storage loses that device's profile access. Do not call this an
+account recovery system or an anti-cheat guarantee.
 
 For a new mode, implement shared rules/options in `dist/server-options.js` and
 the shared simulation first, update capabilities, then exercise matchmaking,

@@ -115,6 +115,13 @@ try {
         await q.selectOption("#party-team", "1");
         await p.click("#party-ready");
         await q.click("#party-ready");
+        await p.selectOption("#party-lobby .party-queue-mode", "standard");
+        await p.locator("#party-lobby .party-queue-playlist").waitFor({state:"visible"});
+        await p.selectOption("#party-lobby .party-queue-playlist", "ranked");
+        await p.selectOption("#party-lobby .party-queue-mode", "hoops");
+        assert.equal(await p.locator("#party-lobby .party-playlist-field").isVisible(), false);
+        assert.equal(await p.inputValue("#party-lobby .party-queue-playlist"), "casual");
+        await p.selectOption("#party-lobby .party-queue-mode", "doubles");
         await p.waitForFunction(
           () => !document.querySelector("#party-start").disabled,
           null,

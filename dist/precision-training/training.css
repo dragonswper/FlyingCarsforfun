@@ -1,0 +1,175 @@
+.precision-training-dialog .precision-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.precision-training-dialog .precision-three,
+.precision-vector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.precision-training-dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  font: 600 12px/1.4 var(--ui-font, Arial, sans-serif);
+  color: #b8d4e8;
+}
+.precision-training-dialog input:not([type='checkbox']),
+.precision-training-dialog select,
+.precision-training-dialog textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 9px;
+  border: 1px solid #53758e;
+  border-radius: 5px;
+  background: #0b2030;
+  color: #f0f7ff;
+  font: 15px/1.4 var(--ui-font, Arial, sans-serif);
+}
+.precision-training-dialog textarea {
+  font: 12px/1.5 monospace;
+  resize: vertical;
+  max-height: 170px;
+}
+.precision-training-dialog input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.precision-training-dialog .academy-toggle {
+  flex-direction: row;
+  align-items: center;
+}
+.precision-training-dialog fieldset {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #3d5b74;
+  border-radius: 5px;
+  margin: 0;
+}
+.precision-training-dialog legend {
+  font: 600 13px var(--ui-font, Arial, sans-serif);
+  padding: 0 5px;
+  color: #d0e7f5;
+}
+.precision-hint {
+  font: 12px/1.6 var(--ui-font, Arial, sans-serif);
+  color: #9eb8cc;
+}
+.precision-code-label {
+  margin-top: 20px;
+}
+.precision-inline-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.precision-inline-actions button,
+.precision-shot-picker button,
+.precision-pack-card button {
+  min-height: 44px;
+  padding: 9px 12px;
+  font: 600 13px var(--ui-heading, Arial, sans-serif);
+  border: 1px solid #597f9b;
+  border-radius: 5px;
+  background: #1a3a50;
+  color: #f1f8ff;
+}
+.precision-shot-picker {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) auto auto auto;
+  gap: 8px;
+  align-items: end;
+  margin: 18px 0;
+}
+.precision-pack-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.precision-pack-card {
+  min-width: 0;
+  padding: 16px;
+  background: #102b40;
+  border: 1px solid #405b70;
+  border-radius: 6px;
+}
+.precision-pack-card h3 {
+  margin: 0 0 8px;
+  font: 700 17px/1.3 var(--ui-heading, Arial, sans-serif);
+  overflow-wrap: anywhere;
+}
+.precision-pack-card p {
+  font: 13px/1.5 var(--ui-font, Arial, sans-serif);
+  color: #a9c2d6;
+  overflow-wrap: anywhere;
+}
+.precision-training-dialog button:disabled {
+  opacity: 0.45;
+}
+.precision-training-dialog button:focus-visible,
+.precision-training-dialog input:focus-visible,
+.precision-training-dialog select:focus-visible,
+.precision-training-dialog textarea:focus-visible {
+  outline: 3px solid #9fddff;
+  outline-offset: 2px;
+}
+.precision-training-dialog input[type='range'] {
+  padding: 0;
+}
+.precision-training-hud {
+  max-width: min(360px, 70vw);
+}
+@media (max-width: 650px) {
+  .precision-training-dialog .precision-two,
+  .precision-pack-list {
+    grid-template-columns: 1fr;
+  }
+  .precision-shot-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .precision-shot-picker label {
+    grid-column: 1/-1;
+  }
+  .precision-training-dialog .expansion-heading {
+    padding: 14px;
+  }
+  .precision-training-dialog .expansion-heading h2 {
+    font-size: 23px;
+  }
+  .precision-training-dialog .expansion-body {
+    padding: 14px;
+  }
+  .precision-training-dialog .expansion-footer {
+    padding: 10px 14px;
+  }
+  .precision-inline-actions button {
+    flex: 1;
+  }
+  .precision-training-dialog .precision-three {
+    gap: 6px;
+  }
+  .precision-training-dialog .precision-vector {
+    gap: 6px;
+  }
+}
+@media (max-height: 500px) {
+  .precision-training-dialog .expansion-heading {
+    padding: 10px 16px;
+  }
+  .precision-training-dialog .expansion-heading h2 {
+    font-size: 23px;
+  }
+  .precision-training-dialog .expansion-footer {
+    padding: 8px 16px;
+  }
+  .precision-training-dialog .expansion-body {
+    padding: 12px 16px;
+  }
+}

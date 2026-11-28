@@ -1,3 +1,4 @@
+import {normalizeHitboxFamily} from './hitboxes.js';
 import {normalizeArena} from './arenas.js';
 import {
   PartySignaler,
@@ -38,11 +39,11 @@ export function partyOptions(value = {}) {
     mode: 'custom',
     duration: Math.max(
       60,
-      Math.min(1800, Math.round(Number(value.duration) || 300)),
+      Math.min(1800, Math.round(Number(value.duration) || 300))
     ),
     maxPeople: Math.max(
       2,
-      Math.min(8, Math.round(Number(value.maxPeople) || 4)),
+      Math.min(8, Math.round(Number(value.maxPeople) || 4))
     ),
     arena: normalizeArena(value.arena),
   };
@@ -127,7 +128,7 @@ export class PartyRoom {
   get connectionInfo() {
     if (this.role !== 'host') return this.link?.connectionInfo;
     return [...this.entries.values()].find(
-      (entry) => entry.quality === this.quality,
+      (entry) => entry.quality === this.quality
     )?.link?.connectionInfo;
   }
   get connected() {
@@ -202,7 +203,7 @@ export class PartyRoom {
     this.joinTimer = this.later(() => {
       if (!this.admitted)
         this.fail(
-          'The lobby could not be reached. Check the invite and ask the host for a fresh code.',
+          'The lobby could not be reached. Check the invite and ask the host for a fresh code.'
         );
     }, 25000);
   }
@@ -309,7 +310,7 @@ export class PartyRoom {
     link = this.signaler.peer(
       source,
       initiator,
-      this.callbacks(entry, current),
+      this.callbacks(entry, current)
     );
     if (entry) entry.link = link;
     else this.link = link;
@@ -396,7 +397,7 @@ export class PartyRoom {
         entry.id,
         packet.reason === 'next'
           ? 'The player is finding their next match.'
-          : 'The player left.',
+          : 'The player left.'
       );
       return;
     }
@@ -527,8 +528,8 @@ export class PartyRoom {
       this.onEvents(
         this.replica.filterAuthoritativeEvents(
           cleanEvents(packet.events),
-          packet.state,
-        ),
+          packet.state
+        )
       );
     } else if (packet.t === 'pause') {
       if (validState(packet.state, this.sim))
@@ -554,7 +555,7 @@ export class PartyRoom {
     if (
       next !== null &&
       this.members.filter(
-        (other) => other.id !== member.id && other.team === next,
+        (other) => other.id !== member.id && other.team === next
       ).length >= 4
     ) {
       this.notice = 'That team already has four players.';
@@ -590,7 +591,7 @@ export class PartyRoom {
     this.options = partyOptions(options);
     this.options.maxPeople = Math.max(
       this.options.maxPeople,
-      this.members.length,
+      this.members.length
     );
     for (const member of this.members) member.rematch = false;
     this.sendLobby();
@@ -614,7 +615,7 @@ export class PartyRoom {
       this.sim?.phase === 'ended' &&
       players.some(
         (player) =>
-          !this.members.find((member) => member.id === player.id).rematch,
+          !this.members.find((member) => member.id === player.id).rematch
       )
     )
       return false;
@@ -626,7 +627,7 @@ export class PartyRoom {
       !players.length ||
       players.some(
         (player) =>
-          !this.members.find((member) => member.id === player.id).ready,
+          !this.members.find((member) => member.id === player.id).ready
       )
     )
       return false;
@@ -639,7 +640,7 @@ export class PartyRoom {
     try {
       await this.prepare(
         players.map((player) => player.look.body),
-        this.options,
+        this.options
       );
       if (this.closed || this.pendingMatch !== id) return false;
       if (
@@ -650,8 +651,8 @@ export class PartyRoom {
                 member.id === player.id &&
                 member.token === player.token &&
                 member.connected &&
-                member.team === player.team,
-            ),
+                member.team === player.team
+            )
         )
       ) {
         this.pendingMatch = null;
@@ -665,7 +666,7 @@ export class PartyRoom {
       this.startWaiting = new Set(
         [...this.entries.values()]
           .filter((entry) => entry.link?.open && !entry.recovering)
-          .map((entry) => entry.id),
+          .map((entry) => entry.id)
       );
       this.hostLoaded = true;
       for (const entry of this.entries.values())
@@ -675,7 +676,7 @@ export class PartyRoom {
         if (this.pendingMatch === id) {
           this.pendingMatch = null;
           this.abortLoading(
-            'A player could not finish loading. Your party can search again.',
+            'A player could not finish loading. Your party can search again.'
           );
         }
       }, 60000);
@@ -701,7 +702,7 @@ export class PartyRoom {
   makeSimulation(id, players) {
     if (this.role === 'host')
       this.matchOwners = new Map(
-        players.map((player) => [player.id, player.token]),
+        players.map((player) => [player.id, player.token])
       );
     this.matchId = id;
     this.sequence = 0;
@@ -711,6 +712,7 @@ export class PartyRoom {
         id: player.id,
         team: player.team,
         bot: player.bot === true,
+        hitboxFamily: appearance(player.look).hitboxFamily,
       })),
       humanIds: players
         .filter((player) => !player.bot)
@@ -763,6 +765,7 @@ export class PartyRoom {
           name: car.playerName,
           paint: 'blue',
           style: car.appearance.style,
+          hitboxFamily: normalizeHitboxFamily(car.hitbox),
         },
         color: car.appearance.color,
       })),
@@ -789,7 +792,7 @@ export class PartyRoom {
           !Number.isInteger(player.id) ||
           player.id < 0 ||
           player.id > 7 ||
-          ![0, 1].includes(player.team),
+          ![0, 1].includes(player.team)
       )
     ) {
       this.fail('Invalid custom match configuration.');
@@ -803,7 +806,7 @@ export class PartyRoom {
     try {
       await this.prepare(
         players.map((player) => appearance(player.look).body),
-        this.normalizeOptions(packet.options),
+        this.normalizeOptions(packet.options)
       );
       if (
         this.closed ||
@@ -874,7 +877,7 @@ export class PartyRoom {
       if (entry.member.team !== null)
         inputs.set(
           entry.id,
-          entry.recovering ? {} : entry.remote.next(this.clock()),
+          entry.recovering ? {} : entry.remote.next(this.clock())
         );
     return inputs;
   }
@@ -1053,7 +1056,7 @@ export class PartyRoom {
           if (now >= entry.deadline)
             this.remove(
               entry.id,
-              'The player could not reconnect in 20 seconds.',
+              'The player could not reconnect in 20 seconds.'
             );
           continue;
         }
@@ -1068,19 +1071,19 @@ export class PartyRoom {
         }
       }
       const connected = [...this.entries.values()].filter(
-        (entry) => entry.link?.open && !entry.recovering,
+        (entry) => entry.link?.open && !entry.recovering
       );
       this.recovering =
         !!this.matchId && this.entries.size > 0 && !connected.length;
       this.recoveryDeadline = Math.max(
         0,
-        ...[...this.entries.values()].map((entry) => entry.deadline || 0),
+        ...[...this.entries.values()].map((entry) => entry.deadline || 0)
       );
       if (connected.length) {
         const worst = connected.sort(
           (a, b) =>
             (b.quality.summary(now, b.lastRealtimeAt).ping || 0) -
-            (a.quality.summary(now, a.lastRealtimeAt).ping || 0),
+            (a.quality.summary(now, a.lastRealtimeAt).ping || 0)
         )[0];
         this.quality = worst.quality;
         this.lastReceive = worst.lastReceive;
@@ -1089,7 +1092,7 @@ export class PartyRoom {
     } else if (this.recovering) {
       if (now >= this.recoveryDeadline) {
         this.fail(
-          'Reconnection timed out after 20 seconds. The lobby has ended.',
+          'Reconnection timed out after 20 seconds. The lobby has ended.'
         );
         return;
       }
@@ -1113,7 +1116,7 @@ export class PartyRoom {
       entry.pings.delete(entry.pings.keys().next().value);
     (entry.link || this.link)?.send(
       {t: 'ping', id, at, loss: entry.quality.delivery.loss()},
-      true,
+      true
     );
   }
   pong(entry, packet) {
@@ -1132,10 +1135,10 @@ export class PartyRoom {
       Math.max(
         ...[...this.entries.values()].map(
           (item) =>
-            item.quality.summary(this.clock(), item.lastReceive).ping || 0,
+            item.quality.summary(this.clock(), item.lastReceive).ping || 0
         ),
-        this.quality.summary(this.clock(), this.lastReceive).ping || 0,
-      ),
+        this.quality.summary(this.clock(), this.lastReceive).ping || 0
+      )
     );
   }
   lostPeer(entry) {
@@ -1215,7 +1218,7 @@ export class PartyRoom {
     try {
       link.connectQueue(
         'boost-party-resume-' + NET_BUILD + '-' + this.key + '-' + token,
-        host ? 'host' : 'guest',
+        host ? 'host' : 'guest'
       );
     } catch {
       link.close();
@@ -1343,7 +1346,7 @@ export class PartyRoom {
             token: entry.member.token,
             matchId: this.matchId,
           }
-        : {t: 'bye', reason},
+        : {t: 'bye', reason}
     );
     entry.link?.close();
     this.members = this.members.filter((member) => member.id !== id);
@@ -1394,7 +1397,7 @@ export class PartyRoom {
                 token: this.token,
                 matchId: this.matchId,
               }
-            : {t: 'bye', reason},
+            : {t: 'bye', reason}
         );
       if (this.role === 'host')
         for (const entry of this.entries.values())

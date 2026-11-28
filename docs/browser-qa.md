@@ -35,6 +35,10 @@ errors are permitted only in cases that deliberately abort downloads.
 | Riftfall / Skybreak Island | Settings and outfit, movement, shooting, reload, building, pause/resume and each listed mode |
 | Skybreak Classic | Movement, wall building, pause/resume and pointer-lock fallback |
 | Boost Circuit | Garage/loadout save, game modes, scoring and replay playback; two-player dedicated lobby join, teams, ready/start, guest input and shared chat |
+| Boost Precision | Production camera preview/apply, device-specific profile save, calibrated hitbox selection, 320/390 portrait and 844 landscape dialogs; separate isolated preview fixture also checks invalid imports and rejected family changes |
+| Boost Training | Real pack editor/save/share/import, launch, retry, mirror/variation, rewind and all six local ball controls followed by driving |
+| Boost Competition | Production server-verified placement display, cup creation, responsive cup UI, six-car Standard and physical Snow Day puck/Glacier rendering |
+| Boost Queue | Default local free play makes no session/ticket requests; local warm-up keeps the queue connected, followed by a real two-profile human server match |
 
 Combat tests verify hit streaks, charge limits, opponent slowdown, simultaneous
 Focus counters and guest activation rules. The existing unit/integration suites additionally cover physics, packet handling,

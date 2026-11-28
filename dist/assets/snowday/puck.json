@@ -1,0 +1,12 @@
+{
+  "originalArtwork": true,
+  "license": "MIT",
+  "sourceBlend": "art/snowday-puck.blend",
+  "generator": "scripts/create-snowday-art.py",
+  "radius": 1.2,
+  "halfThickness": 0.16,
+  "bytes": 73640,
+  "sha256": "c9c06310270c3bbad71728f67882c46838adaf2dd67270c5ec6fe05863ee139a",
+  "triangles": 1060,
+  "textures": 0
+}

@@ -1,3 +1,12 @@
+import {carHitbox, hitboxGeometry, normalizeHitboxFamily} from './hitboxes.js';
+import {
+  configurePuck,
+  puckSupport,
+  puckBoxContact,
+  puckSurfacePoint,
+  puckInverseInertia,
+  applyPuckImpulse,
+} from './snowday/puck-physics.js';
 import {matchRules, physicalRules, botStyle} from './match-rules.js';
 import {
   hoopsBallContacts,
@@ -79,11 +88,16 @@ export function createPads() {
   }));
 }
 
-export function makeCar(id, team, bot = false) {
+export function makeCar(id, team, bot = false, family = 'octane') {
   return {
     id,
     team,
     bot,
+    hitbox: hitboxGeometry(family).index,
+    wheelBallContacts: 0,
+    flipResets: 0,
+    waveDashes: 0,
+    resetLatched: false,
     p: new V(0, C.carHeight, 0),
     v: new V(),
     q: new Q(),
@@ -154,6 +168,8 @@ function spawnCar(c, x, z, yaw) {
     supersonicTime: 0,
     recoverTime: 0,
     botState: undefined,
+    wheelBallContacts: 0,
+    resetLatched: false,
   });
 }
 function controls(i = {}) {
@@ -176,7 +192,7 @@ function startSelfRight(c) {
   // its usual behavior. Recovery requires the roof to touch a supporting surface.
   const probe = {...c, p: c.p.clone(), v: c.v.clone()},
     roof = collideArena(probe, C.carHeight, 0, true).contacts.find(
-      ({normal}) => normal.y > 0.5 && up.dot(normal) < -0.6,
+      ({normal}) => normal.y > 0.5 && up.dot(normal) < -0.6
     );
   if (!roof) return false;
   const normal = roof.normal,
@@ -184,7 +200,7 @@ function startSelfRight(c) {
   if (axis.lengthSq() < 1e-8) axis.copy(FWD).applyQuaternion(c.q);
   const correction = new Q().setFromAxisAngle(
     axis.normalize(),
-    Math.acos(clamp(up.dot(normal), -1, 1)),
+    Math.acos(clamp(up.dot(normal), -1, 1))
   );
   c.selfRightTarget.multiplyQuaternions(correction, c.q).normalize();
   c.selfRightTime = 0.75;
@@ -209,12 +225,13 @@ export function stepCar(c, input, dt, unlimited = false, gravity = C.gravity) {
         c,
         c.id % 2 ? 23.04 : -26.88,
         c.team ? 46.08 : -46.08,
-        c.team ? Math.PI : 0,
+        c.team ? Math.PI : 0
       );
     return;
   }
   const i = controls(input),
     {f, u, r} = basis(c),
+    box = carHitbox(c),
     wasGrounded = c.grounded,
     jumpPressed = i.jump && !c.jumpHeld;
   c.hitCooldown = Math.max(0, c.hitCooldown - dt);
@@ -247,7 +264,7 @@ export function stepCar(c, input, dt, unlimited = false, gravity = C.gravity) {
     c.v.addScaledVector(forward, acceleration * dt);
     c.v.addScaledVector(
       right,
-      -lateral * (1 - Math.exp(-(18 - 16 * c.handbrake) * dt)),
+      -lateral * (1 - Math.exp(-(18 - 16 * c.handbrake) * dt))
     );
     const yaw =
       i.steer *
@@ -261,7 +278,7 @@ export function stepCar(c, input, dt, unlimited = false, gravity = C.gravity) {
       angle = c.q.angleTo(correction);
     c.q.rotateTowards(
       correction,
-      Math.min(angle * (1 - Math.exp(-18 * dt)), C.maxAngularSpeed * dt),
+      Math.min(angle * (1 - Math.exp(-18 * dt)), C.maxAngularSpeed * dt)
     );
     c.omega.multiplyScalar(0.1);
     if (c.normal.y < 0.99) {
@@ -286,6 +303,14 @@ export function stepCar(c, input, dt, unlimited = false, gravity = C.gravity) {
         if (c.flipAxis.lengthSq() < 1e-8) c.flipActive = false;
         if (c.flipAxis.x === 0) c.omega.x *= Math.exp(-60 * dt);
         else c.omega.x += c.flipAxis.x * 224 * dt;
+        // A cancelled pitch flip retains its timer, but air roll/yaw are
+        // available immediately so a half-flip can finish on its wheels.
+        if (!c.flipActive) {
+          const k = C.airTorqueScale;
+          c.omega.y +=
+            (i.steer * 95 - c.omega.y * 20 * (1 - Math.abs(i.steer))) * k * dt;
+          c.omega.z += (-i.roll * 400 - c.omega.z * 50) * k * dt;
+        }
         c.omega.z += c.flipAxis.z * 260 * dt;
         const elapsed = C.flipDuration - c.flipTime;
         if (c.flipTime > 0 && elapsed >= 0.15 && (c.v.y < 0 || elapsed < 0.21))
@@ -313,8 +338,8 @@ export function stepCar(c, input, dt, unlimited = false, gravity = C.gravity) {
           .multiply(
             new Q().setFromAxisAngle(
               c.omega.clone().divideScalar(spin),
-              spin * dt,
-            ),
+              spin * dt
+            )
           )
           .normalize();
     }
@@ -358,11 +383,11 @@ export function stepCar(c, input, dt, unlimited = false, gravity = C.gravity) {
             flatForward,
             along *
               C.flipImpulse *
-              (backward ? (16 / 15) * (1 + 1.5 * ratio) : 1),
+              (backward ? (16 / 15) * (1 + 1.5 * ratio) : 1)
           )
           .addScaledVector(
             flatRight,
-            across * C.flipImpulse * (1 + 0.9 * ratio),
+            across * C.flipImpulse * (1 + 0.9 * ratio)
           );
         c.flipAxis.set(along, 0, -across);
         c.flipTime = C.flipDuration;
@@ -383,7 +408,7 @@ export function stepCar(c, input, dt, unlimited = false, gravity = C.gravity) {
         u,
         C.holdAccel *
           (c.jumpTime < C.jumpMinTime - 1e-9 ? C.jumpMinAccelScale : 1) *
-          dt,
+          dt
       );
       c.jumpTime += dt;
     }
@@ -406,7 +431,21 @@ export function stepCar(c, input, dt, unlimited = false, gravity = C.gravity) {
   const {contact, contacts, impact} = collideArena(c, C.carHeight, 0, true);
   if (contact && c.noContact === 0) {
     const aligned = UP.clone().applyQuaternion(c.q).dot(contact);
-    if (aligned > 0.55 && (!c.flipActive || c.flipRotation > 5.15)) {
+    const waveLanding =
+      c.flipActive &&
+      c.flipTime > C.flipDuration - 0.12 &&
+      c.flipRotation < 1.2 &&
+      c.airTime > 0.08 &&
+      aligned > 0.75 &&
+      c.v.dot(contact) < 0.5;
+    if (
+      aligned > 0.55 &&
+      (!c.flipActive || c.flipRotation > 5.15 || waveLanding)
+    ) {
+      if (waveLanding) {
+        c.waveDashes++;
+        c.omega.multiplyScalar(0.2);
+      }
       c.grounded = true;
       c.normal.copy(contact);
       c.canDouble = false;
@@ -433,33 +472,31 @@ export function stepCar(c, input, dt, unlimited = false, gravity = C.gravity) {
       // forcibly rotate the chassis upright and inject a new positional impulse.
       const inverse = c.q.clone().invert(),
         inertia = new V(
-          3 / (C.hitboxHalfHeight ** 2 + C.hitboxHalfLength ** 2),
-          3 / (C.hitboxHalfWidth ** 2 + C.hitboxHalfLength ** 2),
-          3 / (C.hitboxHalfWidth ** 2 + C.hitboxHalfHeight ** 2),
+          3 / (box.halfHeight ** 2 + box.halfLength ** 2),
+          3 / (box.halfWidth ** 2 + box.halfLength ** 2),
+          3 / (box.halfWidth ** 2 + box.halfHeight ** 2)
         );
       for (const {normal} of contacts) {
         const normalSpeed = c.v.dot(normal),
           tangent = c.v.clone().addScaledVector(normal, -normalSpeed);
         c.v.addScaledVector(
           tangent,
-          -(1 - Math.exp(-(slidingFlip ? 0.6 : 3) * dt)),
+          -(1 - Math.exp(-(slidingFlip ? 0.6 : 3) * dt))
         );
         const local = normal.clone().applyQuaternion(inverse),
           point = new V(
-            Math.abs(local.x) > 1e-4
-              ? -Math.sign(local.x) * C.hitboxHalfWidth
-              : 0,
+            Math.abs(local.x) > 1e-4 ? -Math.sign(local.x) * box.halfWidth : 0,
             Math.abs(local.y) > 1e-4
-              ? C.hitboxOffsetUp - Math.sign(local.y) * C.hitboxHalfHeight
+              ? box.offsetUp - Math.sign(local.y) * box.halfHeight
               : 0,
             Math.abs(local.z) > 1e-4
-              ? C.hitboxOffsetForward - Math.sign(local.z) * C.hitboxHalfLength
-              : 0,
+              ? box.offsetForward - Math.sign(local.z) * box.halfLength
+              : 0
           );
         if (!slidingFlip)
           c.omega.addScaledVector(
             point.cross(local).multiply(inertia),
-            (gravity * Math.max(0, normal.y) * dt) / contacts.length,
+            (gravity * Math.max(0, normal.y) * dt) / contacts.length
           );
       }
       if (
@@ -474,7 +511,7 @@ export function stepCar(c, input, dt, unlimited = false, gravity = C.gravity) {
           correction = new Q()
             .setFromUnitVectors(
               UP.clone().applyQuaternion(c.q),
-              contact.clone().negate(),
+              contact.clone().negate()
             )
             .multiply(c.q);
         c.q.rotateTowards(correction, C.maxAngularSpeed * dt);
@@ -500,17 +537,156 @@ export function stepCar(c, input, dt, unlimited = false, gravity = C.gravity) {
   if (!Number.isFinite(c.p.lengthSq()))
     spawnCar(c, 0, c.team ? 46.08 : -46.08, c.team ? Math.PI : 0);
 }
+// Four suspension contact samples use the selected box's wheelbase. The raw
+// family source supplies collider dimensions, not a native suspension solver;
+// this bounded wheel patch is an explicit analytic approximation.
+export function wheelBallContacts(car, ball) {
+  const box = carHitbox(car),
+    up = UP.clone().applyQuaternion(car.q);
+  if (car.demoTime > 0 || ball.p.clone().sub(car.p).dot(up) > -0.1) return 0;
+  let count = 0;
+  const point = new V(),
+    local = new V(),
+    inverse = ball.shape === 'puck' ? ball.q.clone().invert() : null;
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      point
+        .set(
+          x * box.halfWidth * 0.8,
+          -C.carHeight,
+          box.offsetForward + z * box.halfLength * 0.65
+        )
+        .applyQuaternion(car.q)
+        .add(car.p);
+      if (inverse) {
+        local.copy(point).sub(ball.p).applyQuaternion(inverse);
+        const radial = Math.max(0, Math.hypot(local.x, local.z) - ball.radius),
+          vertical = Math.max(0, Math.abs(local.y) - ball.halfThickness);
+        if (Math.hypot(radial, vertical) <= 0.12) count++;
+      } else if (
+        point.distanceToSquared(ball.p) <=
+        ((ball.radius ?? C.ballRadius) + 0.12) ** 2
+      )
+        count++;
+    }
+  return count;
+}
+function updateWheelReset(car, ball) {
+  car.wheelBallContacts = wheelBallContacts(car, ball);
+  if (car.grounded || car.wheelBallContacts < 3) {
+    car.resetLatched = false;
+    return;
+  }
+  if (car.resetLatched || car.selfRightTime > 0) return;
+  car.resetLatched = true;
+  car.flipResets++;
+  car.canDouble = true;
+  car.hasJumped = false;
+  car.jumpActive = false;
+  car.jumpEndTime = 0;
+  car.flipTime = 0;
+  car.flipActive = false;
+  car.flipRotation = 0;
+}
+function collideCarPuck(car, ball) {
+  const box = carHitbox(car),
+    hit = puckBoxContact(car, ball, box);
+  if (!hit) return false;
+  const n = hit.normal,
+    inverse = car.q.clone().invert(),
+    mass = ball.mass ?? 50;
+  const ballArm = puckSurfacePoint(ball, n.clone().negate()),
+    worldLever = hit.point.clone().sub(car.p),
+    lever = worldLever.clone().applyQuaternion(inverse);
+  const carVelocity = car.omega
+      .clone()
+      .applyQuaternion(car.q)
+      .cross(worldLever)
+      .add(car.v),
+    relative = ball.spin.clone().cross(ballArm).add(ball.v).sub(carVelocity),
+    closing = relative.dot(n),
+    relativeSpeed = Math.min(ball.v.clone().sub(car.v).length(), 46);
+  ball.p.addScaledVector(
+    n,
+    (hit.depth * C.carMass) / (C.carMass + mass) + 0.001
+  );
+  car.p.addScaledVector(n, (-hit.depth * mass) / (C.carMass + mass));
+  if (car.grounded && car.normal.y > 0.9)
+    car.p.y = Math.max(car.p.y, carSupport(car, UP));
+  if (closing >= 0) return false;
+  const normalLocal = n.clone().applyQuaternion(inverse),
+    cross = lever.clone().cross(normalLocal),
+    inertia = new V(
+      3 / (C.carMass * (box.halfHeight ** 2 + box.halfLength ** 2)),
+      3 / (C.carMass * (box.halfWidth ** 2 + box.halfLength ** 2)),
+      3 / (C.carMass * (box.halfWidth ** 2 + box.halfHeight ** 2))
+    ),
+    angular = cross.clone().multiply(inertia),
+    ballAngular = ballArm.clone().cross(n),
+    impulse =
+      -closing /
+      (1 / mass +
+        1 / C.carMass +
+        cross.dot(angular) +
+        ballAngular.dot(puckInverseInertia(ball, ballAngular)));
+  applyPuckImpulse(ball, n.clone().multiplyScalar(impulse), ballArm);
+  car.v.addScaledVector(n, -impulse / C.carMass);
+  car.omega.addScaledVector(angular, -impulse);
+  const tangent = relative.addScaledVector(n, -closing),
+    speed = tangent.length();
+  if (speed > 1e-6) {
+    tangent.divideScalar(speed);
+    const spin = ballArm.clone().cross(tangent),
+      denominator = 1 / mass + spin.dot(puckInverseInertia(ball, spin)),
+      friction = Math.min(speed / denominator, 0.35 * impulse);
+    applyPuckImpulse(ball, tangent.multiplyScalar(-friction), ballArm);
+  }
+  if (car.extraHitCooldown <= 1e-9) {
+    const forward = FWD.clone().applyQuaternion(car.q),
+      direction = ball.p.clone().sub(car.p);
+    direction.y *= 0.35;
+    direction
+      .normalize()
+      .addScaledVector(forward, -direction.dot(forward) * 0.35)
+      .normalize();
+    ball.v.addScaledVector(
+      direction,
+      relativeSpeed * curve(BALL_HIT_CURVE, relativeSpeed)
+    );
+    car.extraHitCooldown = 2 * C.step;
+  }
+  lengthClamp(ball.v, C.ballMaxSpeed);
+  lengthClamp(ball.spin, C.ballMaxSpin);
+  lengthClamp(car.omega, C.maxAngularSpeed);
+  return true;
+}
 export function collideCarBall(c, b) {
-  const radius = b.radius ?? C.ballRadius;
+  const radius = b.radius ?? C.ballRadius,
+    box = carHitbox(c);
   if (c.demoTime > 0) return false;
+  // Reject distant pairs before inverse rotations, SAT or four wheel probes.
+  // Both collider offsets and the tyre contact margin fit inside this bound.
+  const reach =
+    box.boundingRadius +
+    (b.shape === 'puck'
+      ? Math.hypot(radius, b.halfThickness ?? 0.16)
+      : radius) +
+    0.12;
+  if (c.p.distanceToSquared(b.p) > reach * reach) {
+    c.wheelBallContacts = 0;
+    c.resetLatched = false;
+    return false;
+  }
+  updateWheelReset(c, b);
+  if (b.shape === 'puck') return collideCarPuck(c, b, box);
   const inverse = c.q.clone().invert(),
-    offset = new V(0, C.hitboxOffsetUp, C.hitboxOffsetForward),
+    offset = new V(0, box.offsetUp, box.offsetForward),
     local = b.p.clone().sub(c.p).applyQuaternion(inverse).sub(offset),
-    half = new V(C.hitboxHalfWidth, C.hitboxHalfHeight, C.hitboxHalfLength),
+    half = new V(box.halfWidth, box.halfHeight, box.halfLength),
     closest = new V(
       clamp(local.x, -half.x, half.x),
       clamp(local.y, -half.y, half.y),
-      clamp(local.z, -half.z, half.z),
+      clamp(local.z, -half.z, half.z)
     ),
     delta = local.clone().sub(closest),
     length = delta.length();
@@ -535,11 +711,11 @@ export function collideCarBall(c, b) {
   const penetration = radius - length;
   b.p.addScaledVector(
     n,
-    (penetration * C.carMass) / (C.carMass + C.ballMass) + 0.001,
+    (penetration * C.carMass) / (C.carMass + C.ballMass) + 0.001
   );
   c.p.addScaledVector(
     n,
-    (-penetration * C.ballMass) / (C.carMass + C.ballMass),
+    (-penetration * C.ballMass) / (C.carMass + C.ballMass)
   );
   if (c.grounded && c.normal.y > 0.9)
     c.p.y = Math.max(c.p.y, carSupport(c, UP));
@@ -549,7 +725,7 @@ export function collideCarBall(c, b) {
     invInertia = new V(
       12 / (C.carMass * ((2 * half.y) ** 2 + (2 * half.z) ** 2)),
       12 / (C.carMass * ((2 * half.x) ** 2 + (2 * half.z) ** 2)),
-      12 / (C.carMass * ((2 * half.x) ** 2 + (2 * half.y) ** 2)),
+      12 / (C.carMass * ((2 * half.x) ** 2 + (2 * half.y) ** 2))
     ),
     angular = cross.clone().multiply(invInertia),
     impulse = -closing / (1 / C.ballMass + 1 / C.carMass + cross.dot(angular));
@@ -560,7 +736,7 @@ export function collideCarBall(c, b) {
     tangentSpeed = tangent.length();
   if (tangentSpeed > 1e-6) {
     const deltaV = tangent.multiplyScalar(
-      -Math.min(tangentSpeed / 3.5, (2 * impulse) / C.ballMass) / tangentSpeed,
+      -Math.min(tangentSpeed / 3.5, (2 * impulse) / C.ballMass) / tangentSpeed
     );
     b.v.add(deltaV);
     b.spin.add(
@@ -568,7 +744,7 @@ export function collideCarBall(c, b) {
         .clone()
         .multiplyScalar(-radius)
         .cross(deltaV)
-        .multiplyScalar(2.5 / radius ** 2),
+        .multiplyScalar(2.5 / radius ** 2)
     );
   }
   if (c.extraHitCooldown <= 1e-9) {
@@ -581,7 +757,7 @@ export function collideCarBall(c, b) {
       .normalize();
     b.v.addScaledVector(
       direction,
-      relativeSpeed * curve(BALL_HIT_CURVE, relativeSpeed),
+      relativeSpeed * curve(BALL_HIT_CURVE, relativeSpeed)
     );
     c.extraHitCooldown = 2 * C.step;
   }
@@ -598,19 +774,30 @@ export function collideCars(a, b, emit = () => {}) {
     center = (c) =>
       c.p
         .clone()
-        .addScaledVector(UP.clone().applyQuaternion(c.q), C.hitboxOffsetUp)
+        .addScaledVector(UP.clone().applyQuaternion(c.q), carHitbox(c).offsetUp)
         .addScaledVector(
           FWD.clone().applyQuaternion(c.q),
-          C.hitboxOffsetForward,
+          carHitbox(c).offsetForward
         ),
     delta = center(b).sub(center(a)),
     aa = [A.r, A.u, A.f],
     bb = [B.r, B.u, B.f],
-    half = [C.hitboxHalfWidth, C.hitboxHalfHeight, C.hitboxHalfLength],
-    project = (axes, n) =>
-      axes.reduce((r, axis, i) => r + Math.abs(axis.dot(n)) * half[i], 0),
+    halfA = carHitbox(a),
+    halfB = carHitbox(b),
+    project = (axes, n, box) =>
+      axes.reduce(
+        (r, axis, i) =>
+          r +
+          Math.abs(axis.dot(n)) *
+            [box.halfWidth, box.halfHeight, box.halfLength][i],
+        0
+      ),
     ground = a.grounded && b.grounded && a.normal.y > 0.8 && b.normal.y > 0.8;
-  if (ground && Math.abs(delta.y) > project(aa, UP) + project(bb, UP)) return;
+  if (
+    ground &&
+    Math.abs(delta.y) > project(aa, UP, halfA) + project(bb, UP, halfB)
+  )
+    return;
   const axes = ground
     ? [
         A.r.clone().setY(0).normalize(),
@@ -625,7 +812,9 @@ export function collideCars(a, b, emit = () => {}) {
     if (axis.lengthSq() < 1e-8) continue;
     axis.normalize();
     const depth =
-      project(aa, axis) + project(bb, axis) - Math.abs(delta.dot(axis));
+      project(aa, axis, halfA) +
+      project(bb, axis, halfB) -
+      Math.abs(delta.dot(axis));
     if (depth <= 0) return;
     if (depth < overlap) {
       overlap = depth;
@@ -675,7 +864,13 @@ export class Simulation {
       difficulty: 'pro',
       unlimited: false,
       ...options,
-      arena: options?.mode==='hoops'?'skyline':normalizeArena(options?.arena),
+      arena:
+        options?.mode === 'hoops'
+          ? 'skyline'
+          : options?.mode === 'snowday'
+            ? 'glacier'
+            : normalizeArena(options?.arena),
+      hitboxFamily: normalizeHitboxFamily(options?.hitboxFamily),
       rules: matchRules(options?.rules),
       botStyle: botStyle(options?.botStyle),
     };
@@ -686,13 +881,17 @@ export class Simulation {
     this.botRoles = [null, null];
     this.touchHistory = [];
     this.events = [];
-    this.cars = [makeCar(0, 0)];
+    this.cars = [makeCar(0, 0, false, this.options.hitboxFamily)];
     if (this.options.mode === 'duel') this.cars.push(makeCar(1, 1, true));
     if (['doubles', 'hoops'].includes(this.options.mode))
       this.cars.push(
         makeCar(1, 0, true),
         makeCar(2, 1, true),
-        makeCar(3, 1, true),
+        makeCar(3, 1, true)
+      );
+    if (['standard', 'snowday'].includes(this.options.mode))
+      this.cars = Array.from({length: 6}, (_, id) =>
+        makeCar(id, id < 3 ? 0 : 1, id !== 0, this.options.hitboxFamily)
       );
     if (
       (this.options.mode === 'custom' || this.options.dedicated) &&
@@ -701,7 +900,17 @@ export class Simulation {
     )
       this.cars = this.options.players
         .slice(0, 8)
-        .map((player) => makeCar(player.id, player.team, player.bot === true));
+        .map((player) =>
+          makeCar(
+            player.id,
+            player.team,
+            player.bot === true,
+            player.hitboxFamily ?? player.hitbox ?? this.options.hitboxFamily
+          )
+        );
+    for (const car of this.cars)
+      if (car.id !== 0 && !Array.isArray(this.options.players))
+        car.hitbox = hitboxGeometry(this.options.hitboxFamily).index;
     if (Array.isArray(this.options.humanIds))
       for (const car of this.cars)
         if (this.options.humanIds.includes(car.id)) car.bot = false;
@@ -717,6 +926,7 @@ export class Simulation {
       restitution: this.rules.restitution,
       hoops: this.options.mode === 'hoops',
     };
+    if (this.options.mode === 'snowday') configurePuck(this.ball);
     this.pads = createPads();
     this.score = [0, 0];
     this.remaining = this.options.duration;
@@ -761,14 +971,29 @@ export class Simulation {
       spawnCar(c, x * sign, z * sign, yaw + (c.team ? Math.PI : 0));
     }
     if (this.rules.unlimited) for (const car of this.cars) car.boost = 100;
-    if (this.options.mode==='hoops') {const count=[0,0];for(const car of this.cars){const sign=car.team?-1:1,x=(count[car.team]++%2?-10:10)*sign,z=-30*sign;spawnCar(car,x,z,Math.atan2(-x,-z));if(this.rules.unlimited)car.boost=100;}}
+    if (this.options.mode === 'hoops') {
+      const count = [0, 0];
+      for (const car of this.cars) {
+        const sign = car.team ? -1 : 1,
+          x = (count[car.team]++ % 2 ? -10 : 10) * sign,
+          z = -30 * sign;
+        spawnCar(car, x, z, Math.atan2(-x, -z));
+        if (this.rules.unlimited) car.boost = 100;
+      }
+    }
     this.botRoles = [null, null];
     this.scoring.reset();
     this.touchHistory = [];
     this.goAt = undefined;
     this.prediction.invalidate();
-    this.ball.p.set(0, this.rules.radius + C.ballMargin, 0);
-    if(this.options.mode==='hoops')this.ball.p.y=3.3;
+    this.ball.p.set(
+      0,
+      (this.ball.shape === 'puck'
+        ? this.ball.halfThickness
+        : this.rules.radius) + C.ballMargin,
+      0
+    );
+    if (this.options.mode === 'hoops') this.ball.p.y = 3.3;
     this.ball.v.set(0, 0, 0);
     this.ball.spin.set(0, 0, 0);
     this.ball.q.identity();
@@ -870,7 +1095,7 @@ export class Simulation {
           (t) =>
             t.team === team &&
             t.id !== scorer.id &&
-            this.elapsed - t.time <= C.assistWindow,
+            this.elapsed - t.time <= C.assistWindow
         );
       if (assist) {
         const teammate = this.cars.find((c) => c.id === assist.id);
@@ -916,7 +1141,7 @@ export class Simulation {
           this.options.mode === 'training' ||
           this.options.unlimited ||
           this.rules.unlimited,
-        this.rules.gravity,
+        this.rules.gravity
       );
       if (this.options.mode === 'hoops') hoopsCarContacts(car, carSupport);
       if (car.demoTime === 0)
@@ -955,7 +1180,7 @@ export class Simulation {
           });
         else this.touchHistory.at(-1).time = this.elapsed;
         this.touchHistory = this.touchHistory.filter(
-          (t) => this.elapsed - t.time <= C.assistWindow,
+          (t) => this.elapsed - t.time <= C.assistWindow
         );
         if (car.hitCooldown === 0) {
           this.scoring.touch(this, car);
@@ -981,9 +1206,21 @@ export class Simulation {
     lengthClamp(this.ball.spin, C.ballMaxSpin);
     if (
       this.options.mode !== 'hoops' &&
-      Math.abs(this.ball.p.z) > C.goalScorePlane + this.rules.radius &&
-      Math.abs(this.ball.p.x) < C.goalWidth - this.rules.radius &&
-      this.ball.p.y < C.goalHeight - this.rules.radius
+      Math.abs(this.ball.p.z) >
+        C.goalScorePlane +
+          (this.ball.shape === 'puck'
+            ? puckSupport(this.ball, FWD)
+            : this.rules.radius) &&
+      Math.abs(this.ball.p.x) <
+        C.goalWidth -
+          (this.ball.shape === 'puck'
+            ? puckSupport(this.ball, RIGHT)
+            : this.rules.radius) &&
+      this.ball.p.y <
+        C.goalHeight -
+          (this.ball.shape === 'puck'
+            ? puckSupport(this.ball, UP)
+            : this.rules.radius)
     ) {
       this.goal(this.ball.p.z > 0 ? 0 : 1);
       return;
@@ -1019,7 +1256,12 @@ export class Simulation {
       if (
         !this.overtime &&
         this.remaining <= 0 &&
-        this.ball.p.y <= this.rules.radius + C.ballMargin + 0.025
+        this.ball.p.y <=
+          (this.ball.shape === 'puck'
+            ? puckSupport(this.ball, UP)
+            : this.rules.radius) +
+            C.ballMargin +
+            0.025
       ) {
         if (this.score[0] === this.score[1]) {
           this.overtime = true;

@@ -1,5 +1,6 @@
 import {configureArtDirection, SceneryArt} from './art-direction.js';
 import {SportView} from './overdrive/sport-view.js';
+import {SnowDayView} from './snowday/view.js';
 import {styleVehicle} from './garage-style.js';
 import {AnimationSystem} from './animation/system.js';
 import {
@@ -90,7 +91,7 @@ function box(scene, w, h, l, pos, mat) {
 function line(scene, points, color, opacity = 1) {
   const o = new T.Line(
     new T.BufferGeometry().setFromPoints(points),
-    new T.LineBasicMaterial({color, transparent: opacity < 1, opacity}),
+    new T.LineBasicMaterial({color, transparent: opacity < 1, opacity})
   );
   scene.add(o);
   return o;
@@ -101,7 +102,7 @@ function tube(scene, a, b, r, mat, sides = 8) {
       scene,
       new T.CylinderGeometry(r, r, d.length(), sides),
       mat,
-      a.clone().add(b).multiplyScalar(0.5).toArray(),
+      a.clone().add(b).multiplyScalar(0.5).toArray()
     );
   o.quaternion.setFromUnitVectors(v(0, 1, 0), d.normalize());
   return o;
@@ -153,8 +154,8 @@ export function makeCarModel(color = '#299bff', body = 'striker') {
       0.28,
       body === 'striker' ? 1.75 : 1.55,
       [0, 0.17, 0],
-      paint,
-    ),
+      paint
+    )
   );
   const cabin = bevelBox(
     root,
@@ -163,7 +164,7 @@ export function makeCarModel(color = '#299bff', body = 'striker') {
     0.72,
     [0, body === 'striker' ? 0.4 : 0.44, -0.12],
     glass,
-    0.09,
+    0.09
   );
   cabin.rotation.x = body === 'striker' ? -0.07 : 0;
   parts.push(
@@ -174,8 +175,8 @@ export function makeCarModel(color = '#299bff', body = 'striker') {
       0.57,
       [0, body === 'striker' ? 0.55 : 0.64, -0.18],
       paint,
-      0.05,
-    ),
+      0.05
+    )
   );
   for (const x of [-0.16, 0.16]) {
     box(root, 0.09, 0.012, 0.56, [x, 0.315, 0.5], stripe);
@@ -185,7 +186,7 @@ export function makeCarModel(color = '#299bff', body = 'striker') {
       0.012,
       0.5,
       [x, body === 'striker' ? 0.578 : 0.67, -0.18],
-      stripe,
+      stripe
     );
   }
   for (const x of [-0.34, 0.34]) {
@@ -210,19 +211,19 @@ export function makeCarModel(color = '#299bff', body = 'striker') {
       const tyre = mesh(
         rolling,
         new T.CylinderGeometry(0.235, 0.235, 0.17, 20),
-        rubber,
+        rubber
       );
       tyre.rotation.z = Math.PI / 2;
       const hub = mesh(
         rolling,
         new T.CylinderGeometry(0.143, 0.143, 0.177, 12),
-        chrome,
+        chrome
       );
       hub.rotation.z = Math.PI / 2;
       const inner = mesh(
         rolling,
         new T.CylinderGeometry(0.092, 0.092, 0.18, 10),
-        dark,
+        dark
       );
       inner.rotation.z = Math.PI / 2;
       for (let i = 0; i < 5; i++) {
@@ -233,7 +234,7 @@ export function makeCarModel(color = '#299bff', body = 'striker') {
         root,
         new T.TorusGeometry(0.275, 0.037, 5, 18, Math.PI),
         paint,
-        [x, 0.03, z],
+        [x, 0.03, z]
       );
       fender.rotation.y = Math.PI / 2;
       fender.rotation.z = 0;
@@ -246,7 +247,7 @@ export function makeCarModel(color = '#299bff', body = 'striker') {
       root,
       new T.CylinderGeometry(0.085, 0.095, 0.18, 12),
       chrome,
-      [x, 0.06, -0.92],
+      [x, 0.06, -0.92]
     );
     exhaust.rotation.x = Math.PI / 2;
     const f = mesh(
@@ -257,14 +258,14 @@ export function makeCarModel(color = '#299bff', body = 'striker') {
         transparent: true,
         opacity: 0.75,
       }),
-      [x, 0.06, -1.45],
+      [x, 0.06, -1.45]
     );
     f.rotation.x = -Math.PI / 2;
     const core = mesh(
       flame,
       new T.ConeGeometry(0.065, 0.65, 8),
       new T.MeshBasicMaterial({color: '#e5faff'}),
-      [x, 0.06, -1.26],
+      [x, 0.06, -1.26]
     );
     core.rotation.x = -Math.PI / 2;
   }
@@ -321,7 +322,7 @@ function fieldTexture(theme = ARENAS.champions) {
   polygon.forEach(([px, pz], i) =>
     i
       ? c.lineTo(x(px * 0.98), z(pz * 0.98))
-      : c.moveTo(x(px * 0.98), z(pz * 0.98)),
+      : c.moveTo(x(px * 0.98), z(pz * 0.98))
   );
   c.closePath();
   c.stroke();
@@ -372,7 +373,7 @@ function panel(scene, a, b, low, high, mat) {
         .multiplyScalar(0.5)
         .setY((low + high) / 2)
         .toArray(),
-      mat,
+      mat
     );
   o.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
   o.castShadow = false;
@@ -405,7 +406,7 @@ function roundedRamp(scene, a, b, mat) {
 }
 export function buildArena(
   parent,
-  {native = false, theme = ARENAS.champions} = {},
+  {native = false, theme = ARENAS.champions} = {}
 ) {
   const scene = new T.Group();
   scene.name = 'Calibrated_Pitch';
@@ -425,7 +426,7 @@ export function buildArena(
         b = v(
           polygon[(i + 1) % polygon.length][0],
           0,
-          polygon[(i + 1) % polygon.length][1],
+          polygon[(i + 1) % polygon.length][1]
         );
       if (
         Math.abs(a.z - b.z) < 1e-5 &&
@@ -437,7 +438,7 @@ export function buildArena(
           v(-C.goalWidth, 0, a.z),
           C.ramp,
           C.height,
-          glass,
+          glass
         );
         panel(
           scene,
@@ -445,7 +446,7 @@ export function buildArena(
           v(Math.max(a.x, b.x), 0, a.z),
           C.ramp,
           C.height,
-          glass,
+          glass
         );
         panel(
           scene,
@@ -453,7 +454,7 @@ export function buildArena(
           v(C.goalWidth, 0, a.z),
           C.goalHeight,
           C.height,
-          glass,
+          glass
         );
       } else panel(scene, a, b, C.ramp, C.height, glass);
     }
@@ -478,7 +479,7 @@ export function buildArena(
     uv.setXY(
       i,
       (pos.getX(i) + C.halfWidth) / (2 * C.halfWidth),
-      (C.halfLength - pos.getZ(i)) / (2 * C.halfLength),
+      (C.halfLength - pos.getZ(i)) / (2 * C.halfLength)
     );
   uv.needsUpdate = true;
   const floor = mesh(scene, g, floorMat);
@@ -501,7 +502,7 @@ export function buildArena(
     [0, -0.65, 0],
     theme.surround
       ? material(theme.surround, {roughness: 1, metalness: 0})
-      : dark,
+      : dark
   );
   const wallSegments = [];
   for (let i = 0; i < polygon.length; i++) {
@@ -509,7 +510,7 @@ export function buildArena(
       b = v(
         polygon[(i + 1) % polygon.length][0],
         0,
-        polygon[(i + 1) % polygon.length][1],
+        polygon[(i + 1) % polygon.length][1]
       );
     if (
       Math.abs(a.z - b.z) < 1e-5 &&
@@ -519,7 +520,7 @@ export function buildArena(
         right = Math.max(a.x, b.x);
       wallSegments.push(
         [v(left, 0, a.z), v(-C.goalWidth, 0, a.z)],
-        [v(C.goalWidth, 0, a.z), v(right, 0, a.z)],
+        [v(C.goalWidth, 0, a.z), v(right, 0, a.z)]
       );
       panel(
         scene,
@@ -527,7 +528,7 @@ export function buildArena(
         v(C.goalWidth, 0, a.z),
         C.goalHeight,
         C.height,
-        glass,
+        glass
       );
     } else wallSegments.push([a, b]);
   }
@@ -539,7 +540,7 @@ export function buildArena(
       a.clone().setY(C.ramp),
       b.clone().setY(C.ramp),
       0.035,
-      material('#6cd4df', {emissive: '#438baf', emissiveIntensity: 0.5}),
+      material('#6cd4df', {emissive: '#438baf', emissiveIntensity: 0.5})
     );
     const steps =
       theme === ARENAS.champions ? Math.ceil(a.distanceTo(b) / 5) : 0;
@@ -550,7 +551,7 @@ export function buildArena(
         p.clone().setY(C.ramp),
         p.clone().setY(C.height),
         0.045,
-        dark,
+        dark
       );
     }
     const wire = [];
@@ -565,8 +566,8 @@ export function buildArena(
           color: '#91c2ce',
           transparent: true,
           opacity: theme === ARENAS.champions ? 0.12 : 0.035,
-        }),
-      ),
+        })
+      )
     );
   }
   const football = new T.Group();
@@ -590,14 +591,14 @@ export function buildArena(
       v(C.goalWidth, C.goalHeight, z),
       0.14,
       emissive,
-      12,
+      12
     );
     tube(
       football,
       v(-C.goalWidth, 0.06, z),
       v(C.goalWidth, 0.06, z),
       0.04,
-      emissive,
+      emissive
     );
     box(
       football,
@@ -605,7 +606,7 @@ export function buildArena(
       0.08,
       C.goalDepth,
       [0, -0.03, (z + back) / 2],
-      material(sign < 0 ? '#174a78' : '#70442d', {roughness: 0.8}),
+      material(sign < 0 ? '#174a78' : '#70442d', {roughness: 0.8})
     );
     const points = [];
     for (let x = -C.goalWidth; x <= C.goalWidth; x += 0.6) {
@@ -620,13 +621,13 @@ export function buildArena(
     for (let zz = Math.min(z, back); zz <= Math.max(z, back); zz += 0.6) {
       points.push(
         v(-C.goalWidth, C.goalHeight, zz),
-        v(C.goalWidth, C.goalHeight, zz),
+        v(C.goalWidth, C.goalHeight, zz)
       );
       for (const x of [-C.goalWidth, C.goalWidth])
         points.push(v(x, 0, zz), v(x, C.goalHeight, zz));
     }
     football.add(
-      new T.LineSegments(new T.BufferGeometry().setFromPoints(points), netMat),
+      new T.LineSegments(new T.BufferGeometry().setFromPoints(points), netMat)
     );
     box(football, 16, 0.14, 0.35, [0, C.goalHeight + 0.25, z], dark);
   }
@@ -659,6 +660,7 @@ export class GameView {
     this.renderer.toneMappingExposure = 1.18;
     this.scene = new T.Scene();
     this.sports = new SportView(this.scene);
+    this.snowday = new SnowDayView(this.scene);
     this.scene.background = new T.Color('#192e49');
     this.scene.fog = new T.Fog('#293e56', 140, 310);
     this.sky = new ArenaSkyDome(this.scene);
@@ -706,7 +708,7 @@ export class GameView {
         depthWrite: false,
       }),
       [0, 0.02, 0],
-      [-Math.PI / 2, 0, 0],
+      [-Math.PI / 2, 0, 0]
     );
     this.ballShadow.castShadow = false;
     this.ballIndicator = mesh(
@@ -719,7 +721,7 @@ export class GameView {
         depthWrite: false,
       }),
       [0, 0.028, 0],
-      [-Math.PI / 2, 0, 0],
+      [-Math.PI / 2, 0, 0]
     );
     this.ballIndicator.castShadow = false;
     this.cars = new Map();
@@ -732,7 +734,7 @@ export class GameView {
         opacity: 0.23,
         depthWrite: false,
       }),
-      8,
+      8
     );
     this.carShadows.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.carShadows.name = 'Car_Contact_Shadows';
@@ -742,7 +744,7 @@ export class GameView {
     this.shadowMatrix = new T.Matrix4();
     this.shadowRotation = new T.Quaternion().setFromAxisAngle(
       v(1, 0, 0),
-      -Math.PI / 2,
+      -Math.PI / 2
     );
     this.shadowScale = v(0.65, 1.1, 1);
     this.shadowPosition = v();
@@ -790,12 +792,12 @@ export class GameView {
     await Promise.all([
       loadAnimationProps().then((geometry) => this.flags.prepare(geometry)),
       loadArenaSky(id, (event) =>
-        onProgress?.({asset: 'sky', loaded: event.loaded, total: event.total}),
+        onProgress?.({asset: 'sky', loaded: event.loaded, total: event.total})
       ),
       (async () => {
         if (ARENAS[id].model)
           await loadOriginalArena(id, (event) =>
-            onProgress?.({asset: id, loaded: event.loaded, total: event.total}),
+            onProgress?.({asset: id, loaded: event.loaded, total: event.total})
           );
         if (id === 'harbour')
           await loadHarbour((event) =>
@@ -803,7 +805,7 @@ export class GameView {
               asset: 'harbour',
               loaded: event.loaded,
               total: event.total,
-            }),
+            })
           );
         if (id === 'festival') await loadFestivalAssets(onProgress);
         if (id === 'champions') {
@@ -906,7 +908,7 @@ export class GameView {
         })().catch((error) => {
           this.bodyWarmups.delete(body);
           throw error;
-        }),
+        })
       );
     return this.bodyWarmups.get(body);
   }
@@ -930,13 +932,13 @@ export class GameView {
         (this.renderSettings?.resolutionScale ?? 100)) /
         100,
       0.5,
-      2,
+      2
     );
     if (Math.abs(this.renderer.getPixelRatio() - ratio) > 0.001)
       this.renderer.setPixelRatio(ratio);
     const size = Math.min(
       render.shadowSize,
-      this.renderer.capabilities.maxTextureSize,
+      this.renderer.capabilities.maxTextureSize
     );
     if (this.shadowSize !== size) {
       this.sun.shadow.map?.dispose();
@@ -959,7 +961,7 @@ export class GameView {
       .map((arena) => arena.root)
       .concat(
         [...this.environments.values()].map((env) => env.root),
-        [this.stadium, this.innerField],
+        [this.stadium, this.innerField]
       )) {
       group?.traverse((node) => {
         if (!node.isMesh) return;
@@ -976,17 +978,18 @@ export class GameView {
       });
     }
     this.grass?.configure(
-      ARENAS[this.arenaId].grass && this.sports.mode !== 'hoops'
+      ARENAS[this.arenaId].grass &&
+        !['hoops', 'snowday'].includes(this.sports.mode)
         ? render.grassCount
         : 0,
-      this.arena.field,
+      this.arena.field
     );
     configureTurfSurface(
       this.arena.field,
-      this.sports.mode !== 'hoops' &&
+      !['hoops', 'snowday'].includes(this.sports.mode) &&
         !!ARENAS[this.arenaId].grass &&
         profile.tier !== 'low' &&
-        render.grassCount > 0,
+        render.grassCount > 0
     );
     this.resize();
   }
@@ -1000,7 +1003,7 @@ export class GameView {
     await Promise.all([
       loadFennec(
         progress('vehicle'),
-        this.graphics.profile.mobile ? 'mobile' : 'standard',
+        this.graphics.profile.mobile ? 'mobile' : 'standard'
       ),
       loadRocketBall(progress('ball')),
       this.ensureArena(arena, onProgress),
@@ -1104,7 +1107,7 @@ export class GameView {
   async prepare() {
     await this.warmCameraMaterials(
       this.scene,
-      [...this.cars.values()].map((model) => model.cameraGuard),
+      [...this.cars.values()].map((model) => model.cameraGuard)
     );
   }
   diagnostics() {
@@ -1137,12 +1140,13 @@ export class GameView {
     };
   }
   async ensureMode(mode) {
-    await this.sports.prepare(mode);
+    await Promise.all([this.sports.prepare(mode), this.snowday.prepare(mode)]);
     if (this.sports.enclosure) this.sceneryArt.apply(this.sports.enclosure);
   }
   sync(sim, paint = '#299bff', body = 'fennec') {
     this.setArena(sim.options.arena);
     this.sports.setMode(sim.options.arcade || sim.options.mode, this.arena);
+    this.snowday.setMode(sim.options.mode, this.arena);
     if (sim.options.mode === 'hoops') {
       const environment = this.environments.get(this.arenaId);
       if (environment) environment.root.visible = false;
@@ -1180,14 +1184,14 @@ export class GameView {
         new T.TorusGeometry(0.68, 0.022, 5, 32),
         new T.MeshBasicMaterial({color: teamColors[car.team]}),
         [0, -0.19, 0],
-        [Math.PI / 2, 0, 0],
+        [Math.PI / 2, 0, 0]
       );
       glow.castShadow = false;
       if (chosen === 'c17') model.surfaceGuard = new VehicleSurfaceGuard(model);
       styleVehicle(
         model,
         car.appearance?.style ||
-          (car.id === this.localPlayerId ? this.garageStyle : undefined),
+          (car.id === this.localPlayerId ? this.garageStyle : undefined)
       );
       model.cameraGuard = new VehicleCameraGuard(model, glow);
       model.simCar = car;
@@ -1212,7 +1216,7 @@ export class GameView {
     this.flags.update(
       this.animations.ambientTime,
       this.animations.dt,
-      this.animations.reduced,
+      this.animations.reduced
     );
     for (const state of snapshot?.cars || sim.cars) {
       const model = this.cars.get(state.id);
@@ -1251,19 +1255,25 @@ export class GameView {
       this.ball.quaternion.copy(sim.ball.q);
     }
     this.ball.scale.setScalar((sim.ball.radius ?? C.ballRadius) / C.ballRadius);
-    this.ball.visible = this.arcadeDirector?.mode !== 'course';
-    this.ballShadow.visible = this.ball.visible;
+    const objectVisible = this.arcadeDirector?.mode !== 'course';
+    this.ball.visible = objectVisible && sim.options.mode !== 'snowday';
+    this.snowday.update(
+      this.ball.position,
+      this.ball.quaternion,
+      objectVisible
+    );
+    this.ballShadow.visible = objectVisible;
     this.ballShadow.position.set(
       this.ball.position.x,
       0.022,
-      this.ball.position.z,
+      this.ball.position.z
     );
     this.ballIndicator.position.set(
       this.ball.position.x,
       0.028,
-      this.ball.position.z,
+      this.ball.position.z
     );
-    this.ballIndicator.visible = !menu && this.ball.visible;
+    this.ballIndicator.visible = !menu && objectVisible;
     const shadowScale = 1 + this.ball.position.y * 0.13;
     this.ballShadow.scale.setScalar(shadowScale);
     this.ballShadow.material.opacity = 0.35 / (1 + this.ball.position.y * 0.35);
@@ -1271,7 +1281,7 @@ export class GameView {
       sim.pads,
       this.animations.ambientTime,
       this.animations.dt,
-      this.animations.reduced,
+      this.animations.reduced
     );
     this.particles.update(dt);
     const player =
@@ -1281,7 +1291,7 @@ export class GameView {
       target = this.target;
     this.forward.set(0, 0, 1).applyQuaternion(player.root.quaternion);
     const displayed = snapshot?.cars.find(
-        (car) => car.id === this.localPlayerId,
+        (car) => car.id === this.localPlayerId
       ),
       demo = displayed ? !!displayed.demo : player.simCar.demoTime > 0,
       resetCamera =
@@ -1301,13 +1311,13 @@ export class GameView {
           (this.showroom.width /
             (2 * Math.tan(Math.PI / 8) * this.camera.aspect)) *
             1.2 +
-            this.showroom.depth * 0.3,
+            this.showroom.depth * 0.3
         );
         desired.set(2.35, 1.2 + d * 0.14, -5 - d);
         target.set(
           this.camera.aspect > 1 ? this.showroom.width * 0.2 : 0,
           0.6,
-          -5 + this.showroom.depth * 0.5,
+          -5 + this.showroom.depth * 0.5
         );
       } else {
         const angle = this.menuTime * 0.07,
@@ -1317,7 +1327,7 @@ export class GameView {
         player.root.position.set(0, C.carHeight, -5);
         player.root.quaternion.setFromAxisAngle(
           T.Object3D.DEFAULT_UP,
-          Math.PI * 0.68,
+          Math.PI * 0.68
         );
       }
       this.ball.position.set(3.8, C.ballRestHeight, -1.5);
@@ -1334,13 +1344,13 @@ export class GameView {
         desired.set(
           director.position.x,
           director.position.y,
-          director.position.z,
+          director.position.z
         );
         target
           .set(
             -Math.sin(director.yaw) * Math.cos(director.pitch),
             -Math.sin(director.pitch),
-            Math.cos(director.yaw) * Math.cos(director.pitch),
+            Math.cos(director.yaw) * Math.cos(director.pitch)
           )
           .add(desired);
       } else if (director.mode === 'wide') {
@@ -1355,7 +1365,7 @@ export class GameView {
         desired.set(
           focus.x + Math.sin(director.yaw) * horizontal,
           focus.y + Math.sin(director.pitch) * director.distance,
-          focus.z - Math.cos(director.yaw) * horizontal,
+          focus.z - Math.cos(director.yaw) * horizontal
         );
       }
     } else if (replay) {
@@ -1368,7 +1378,7 @@ export class GameView {
         this.ball.position,
         this.cameraSettings,
         false,
-        dt,
+        dt
       );
       const yaw =
         this.cameraSettings.lookStyle === 'free'
@@ -1399,7 +1409,7 @@ export class GameView {
           velocity: this.cameraVelocity,
           grounded: state?.grounded ?? player.simCar.grounded,
           cameraRadius: player.cameraGuard.radius,
-        },
+        }
       );
       desired.copy(this.chase.position);
       target.copy(this.chase.look);
@@ -1413,7 +1423,7 @@ export class GameView {
           p,
           player.root.quaternion,
           this.cameraMode,
-          dt,
+          dt
         );
       else model.cameraGuard.restore();
     }
@@ -1425,14 +1435,14 @@ export class GameView {
       this.shadowPosition.set(
         model.root.position.x,
         0.018,
-        model.root.position.z,
+        model.root.position.z
       );
       const visible = model.root.visible && model.root.position.y < 8;
       this.shadowScale.set(visible ? 0.65 : 0, visible ? 1.1 : 0, 1);
       this.shadowMatrix.compose(
         this.shadowPosition,
         this.shadowRotation,
-        this.shadowScale,
+        this.shadowScale
       );
       this.carShadows.setMatrixAt(shadow++, this.shadowMatrix);
     }
@@ -1453,13 +1463,14 @@ export class GameView {
       : T.MathUtils.lerp(
           this.camera.fov,
           menu ? 45 : verticalFov(this.cameraSettings.fov, this.camera.aspect),
-          dt === 0 ? 1 : Math.min(1, dt * 8),
+          dt === 0 ? 1 : Math.min(1, dt * 8)
         );
     this.camera.updateProjectionMatrix();
     this.sky.update(this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   dispose() {
+    this.snowday.dispose();
     this.sports.dispose();
     this.sceneryArt.dispose();
     this.animations.dispose();

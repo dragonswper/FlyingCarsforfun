@@ -15,6 +15,8 @@ import {WebSocketServer} from 'ws';
 import {NET_BUILD, MAX_PACKET} from '../../dist/network-protocol.js';
 import {GameService} from '../runtime/game-service.mjs';
 import {SocialService} from '../social/service.mjs';
+import {CompetitionService} from '../competition/service.mjs';
+import {createTournamentRoom} from '../competition/runtime.mjs';
 export {ServerSession} from '../session/session.mjs';
 const ROOT = fileURLToPath(new URL('../../dist/', import.meta.url));
 const MIME = {
@@ -55,11 +57,11 @@ export function createGameServer({
 } = {}) {
   if (!tls && !tlsProxy)
     throw Error(
-      'TLS is required. Supply TLS_CERT_FILE/TLS_KEY_FILE, or explicitly configure a trusted HTTPS ingress. See docs/dedicated-server.md.',
+      'TLS is required. Supply TLS_CERT_FILE/TLS_KEY_FILE, or explicitly configure a trusted HTTPS ingress. See docs/dedicated-server.md.'
     );
   if (tlsProxy && (!publicOrigin || !/^https:\/\/[^/]+$/.test(publicOrigin)))
     throw Error(
-      'A trusted TLS proxy requires an explicit HTTPS PUBLIC_ORIGIN.',
+      'A trusted TLS proxy requires an explicit HTTPS PUBLIC_ORIGIN.'
     );
   const service = new GameService({
     maxRooms,
@@ -73,6 +75,15 @@ export function createGameServer({
     store: socialStore,
     room: (code) => rooms.get(code),
   });
+  let competitionOrigin = publicOrigin;
+  const competition = new CompetitionService({
+    store: socialStore,
+    authenticate: (secret) => social.authenticateProfile(secret),
+    bindSession: (token, profile) => auth.bindProfile(token, profile),
+    launchMatch: (request) =>
+      createTournamentRoom(service, request, competitionOrigin),
+  });
+  service.competition = competition;
   const admin = new AdminAuth({
     pinHash: adminConfig.ADMIN_PIN_HASH,
     email: adminConfig.ADMIN_EMAIL,
@@ -103,9 +114,11 @@ export function createGameServer({
       json(response, 400, {error: 'Invalid URL.'});
       return;
     }
+    if (secure(request) && !competitionOrigin)
+      competitionOrigin = 'https://' + request.headers.host;
     if (secure(request))
       for (const [key, value] of Object.entries(
-        securityHeadersForPath(url.pathname),
+        securityHeadersForPath(url.pathname)
       ))
         response.setHeader(key, value);
     if (url.pathname === '/health' && request.method === 'GET') {
@@ -153,10 +166,12 @@ export function createGameServer({
           server: publicOrigin || 'https://' + request.headers.host,
           region,
           social: true,
+          competition: true,
+          authorityRole: 'node',
           compatibleBuilds: COMPATIBLE_BUILDS,
           capabilities: CAPABILITIES,
         },
-        originOK(request) ? origin : undefined,
+        originOK(request) ? origin : undefined
       );
       return;
     }
@@ -178,7 +193,7 @@ export function createGameServer({
       });
       response.writeHead(result.status, result.headers);
       response.end(
-        result.data === undefined ? undefined : JSON.stringify(result.data),
+        result.data === undefined ? undefined : JSON.stringify(result.data)
       );
       return;
     }
@@ -199,8 +214,8 @@ export function createGameServer({
                 ? '/admin.html'
                 : url.pathname.endsWith('/')
                   ? url.pathname + 'index.html'
-                  : url.pathname,
-          ),
+                  : url.pathname
+          )
       );
     } catch {
       response.writeHead(400);
@@ -271,11 +286,11 @@ export function createGameServer({
       return;
     }
     wss.handleUpgrade(request, socket, head, (ws) =>
-      wss.emit('connection', ws, request),
+      wss.emit('connection', ws, request)
     );
   });
   wss.on('connection', (socket, request) =>
-    service.accept(socket, request.headers.origin || ''),
+    service.accept(socket, request.headers.origin || '')
   );
   const pump = () => service.pump();
   return {

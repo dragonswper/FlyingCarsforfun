@@ -1,4 +1,4 @@
-# Dedicated server route check — v1.31
+# Dedicated server route check — v1.33
 
 Open [Connection Check](https://flyingcarsforfun.connstors.workers.dev/connection-test)
 or **Options → Network → Run Connection Test**. The tool separately measures the
@@ -21,18 +21,21 @@ protocol handling and congestion. They do not prove the authority's exact city.
 
 Cloudflare's [location policy](https://developers.cloudflare.com/durable-objects/reference/data-location/)
 says placement hints are best effort, only the first lookup honors a hint, and
-existing objects do not automatically relocate. This deployment requests `oc`,
-uses one persistent shared object and cannot promise Australian placement.
-Changing a matchmaking region filters opponents; it does not migrate that object.
-Do not rename it as a latency shortcut: it also owns the existing social data.
+existing objects do not automatically relocate. Since 1.33, this deployment keeps
+the original persistent social broker but creates fresh per-match objects with
+regional hints. It samples candidate regional routes from all players and
+minimizes the worst route when no common explicit preference is selected.
+Oceania requests `oc`; placement still cannot promise an Australian city.
+Do not rename the original broker: it owns existing friends/admin data.
 
 **Solo practice:** Training → Free Play runs on the player's own device. Using
-Dedicated Server → Free Play still connects to the remote authority, even with
-one player. Local practice avoids server round trips but does not improve online
-ping. For multiplayer, compare the route samples before choosing Australian
-hosting or a direct peer route. No paid service, PC installation or router change
-is introduced by this diagnostic patch. It leaves v1.31 physics and wire rules
-unchanged.
+Dedicated Server → Free Play now also starts locally by default. Enable **Shared
+Online Practice** to use a remote authority for spectator invites. **Free Play
+While Searching** keeps the queue connected while the warm-up world runs on the
+device. Local practice avoids server round trips but does not improve online
+ping. For multiplayer, compare the actual game RTT and route samples before
+choosing different hosting. No paid service, PC installation or router change is
+introduced. This release changes physics/wire rules; all clients must refresh.
 
 The current server's timing counters can identify simulation backlog, but a
 healthy counter does not establish a low-latency Internet route. Do not lower
