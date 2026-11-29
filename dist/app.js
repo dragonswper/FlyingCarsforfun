@@ -24,6 +24,7 @@ import {Input} from './input.js';
 import {randomArena} from './arenas.js';
 import {CompactUI} from './compact-ui.js';
 import {RenderPacer} from './performance.js';
+import {FrameTimings} from './frame-timings.js';
 import {HudLayout, hudPreferences} from './hud-layout.js';
 import {ScreenMode, screenPreferences} from './screen-mode.js';
 import {
@@ -148,6 +149,8 @@ settings.screen = screenPreferences(settings.screen);
 const renderPacer = new RenderPacer({
   mobile: mobileClient || settings.quality === 'mobile',
 });
+const frameTimings = new FrameTimings();
+let lastRenderIdle = null;
 settings.arena = normalizeArena(settings.arena);
 Object.assign(settings, audioPreferences(settings), musicPreferences(settings));
 settings.rendering = renderingPreferences(settings.rendering);
@@ -1866,15 +1869,20 @@ function frame(now) {
   fpsTime += Math.max(0, rawDt);
   renderPacer.mobile = mobileClient || settings.quality === 'mobile';
   renderPacer.limit = settings.rendering.frameLimit;
-  const draw = renderPacer.draw(
-    now,
-    !started || paused || !!document.querySelector('dialog[open]')
-  );
+  const idle = !started || paused || !!document.querySelector('dialog[open]');
+  if (lastRenderIdle !== idle) {
+    lastRenderIdle = idle;
+    renderPacer.reset();
+    view?.graphics.resetTiming();
+  }
+  const draw = renderPacer.draw(now, idle);
+  if (draw && !idle) frameTimings.observe(renderPacer.rawDt);
   if (draw) frames++;
   if (fpsTime >= 0.5) {
     renderFPS = Math.round(frames / fpsTime);
     frames = 0;
     fpsTime = 0;
+    settingsUI?.updatePerformance();
   }
   if (replayStudio?.active) {
     replayStudio.update(dt);
@@ -2086,6 +2094,7 @@ document.addEventListener('visibilitychange', () => {
   last = performance.now();
   accumulator = 0;
   view?.graphics.resetTiming();
+  renderPacer.reset();
   if (document.hidden) pause();
   else motion?.reset(sim);
 });
@@ -2431,6 +2440,12 @@ try {
   });
   settingsUI = setupSettings(settings, {
     save,
+    mobile: mobileClient,
+    readPerformance: () => ({
+      ...view.diagnostics(),
+      fps: renderFPS,
+      framePacing: frameTimings.snapshot(),
+    }),
     apply: (kind) => {
       if (kind === 'camera') view.setCamera(settings.camera);
       if (kind === 'controls')
@@ -2442,6 +2457,8 @@ try {
       if (kind === 'audio') sound.update();
       if (kind === 'audio-preview') sound.preview();
       if (kind === 'rendering') view.setRendering(settings.rendering);
+      if (kind === 'graphics')
+        view.configureGraphics(settings.quality, settings.rendering);
       if (kind === 'interface') applyInterface();
     },
   });
@@ -2591,8 +2608,7 @@ try {
     preset: (p) => {
       settings.quality = p.quality;
       settings.rendering = {...settings.rendering, ...p.rendering};
-      view.quality(p.quality);
-      view.setRendering(settings.rendering);
+      view.configureGraphics(p.quality, settings.rendering);
       save();
       syncSettings();
     },
@@ -2710,7 +2726,7 @@ try {
   if (vehicleWarning) text('menu-help', vehicleWarning);
   Object.defineProperty(window, 'boostCircuit', {
     value: Object.freeze({
-      version: '1.35.0',
+      version: '1.36.0',
       getOverdrive: () =>
         structuredClone({
           assetsError: room?.preparationError || lastPreparationError || null,
@@ -2744,6 +2760,7 @@ try {
         audio: sound.diagnostics(),
         lobbyMusic: lobbyMusic.diagnostics(),
         fps: renderFPS,
+        framePacing: frameTimings.snapshot(),
         prediction: room?.replica?.diagnostics() || null,
       }),
       getState: () =>

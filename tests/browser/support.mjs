@@ -138,3 +138,9 @@ export async function leaveRandom(page) {
   await page.locator('#quit').click();
   await page.waitForFunction(() => !randomEras.getState().active);
 }
+
+export async function selectSettingsCategory(page, category) {
+  if (await page.locator('#settings-category').isVisible())
+    await page.selectOption('#settings-category', category);
+  else await page.click('#tab-' + category);
+}

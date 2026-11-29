@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {browserFixture} from './support.mjs';
+import {browserFixture, selectSettingsCategory} from './support.mjs';
 process.env.BROWSER_RESULTS ||= 'test-results/browser-cartoon';
 const f = await browserFixture();
 try {
@@ -136,7 +136,7 @@ try {
           timeout: 120000,
         });
         await p.click('#settings-button');
-        await p.click('#tab-display');
+        await selectSettingsCategory(p, 'display');
       };
       await ready();
       assert.equal(await p.inputValue('#render-cartoon'), 'off');

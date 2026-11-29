@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {browserFixture} from './support.mjs';
+import {browserFixture, selectSettingsCategory} from './support.mjs';
 process.env.BROWSER_RESULTS ||= 'test-results/browser-mega';
 const f = await browserFixture();
 const preferences = () =>
@@ -59,7 +59,7 @@ try {
     'mega-production-camera-profiles-hitboxes-and-mobile',
     async (p) => {
       await ready(p);
-      assert.equal(await p.evaluate(() => boostCircuit.version), '1.35.0');
+      assert.equal(await p.evaluate(() => boostCircuit.version), '1.36.0');
       await p.click('#settings-button');
       await p.selectOption('#precision-camera-preset', 'close');
       await p.click('#precision-camera-apply');
@@ -70,7 +70,7 @@ try {
       );
       await p.fill('#precision-camera-name', 'My close camera');
       await p.click('#precision-camera-save');
-      await p.click('#tab-controls');
+      await selectSettingsCategory(p, 'controls');
       await p.selectOption('#precision-control-device', 'controller');
       await p.fill('#precision-control-name', 'Controller 1');
       await p.click('#precision-control-save');
@@ -119,7 +119,7 @@ try {
       await p.screenshot({path: f.out + '/mobile-cups.png'});
       await p.locator('#competition-dialog .competition-close').first().click();
       await p.click('#settings-button');
-      await p.click('#tab-camera');
+      await selectSettingsCategory(p, 'camera');
       for (const size of [
         {width: 390, height: 844},
         {width: 844, height: 390},

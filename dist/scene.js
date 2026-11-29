@@ -788,19 +788,61 @@ export class GameView {
     this.resize();
   }
   resize() {
-    const w = window.innerWidth,
-      h = window.innerHeight;
+    const w = Math.max(1, window.innerWidth),
+      h = Math.max(1, window.innerHeight),
+      ratio = this.pixelRatio ?? this.renderer.getPixelRatio(),
+      canvas = this.renderer.domElement,
+      sizeChanged =
+        !this.viewport ||
+        this.viewport.width !== w ||
+        this.viewport.height !== h;
     this.viewport ||= {width: w, height: h};
     this.viewport.width = w;
     this.viewport.height = h;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    // Assigning canvas.width/height resets its drawing buffer, even when the
+    // value is unchanged. A colour/intensity tweak must not reallocate it.
+    if (
+      sizeChanged ||
+      canvas.width !== Math.floor(w * ratio) ||
+      canvas.height !== Math.floor(h * ratio) ||
+      this.renderer.getPixelRatio() !== ratio
+    )
+      this.renderer.setDrawingBufferSize(w, h, ratio);
+    if (this.camera.aspect !== w / h) {
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    }
   }
   setCamera(settings) {
     this.cameraSettings = normalizeCamera(settings);
   }
   setRendering(settings) {
+    const previous = this.renderSettings;
+    this.renderSettings = renderingPreferences(settings);
+    const profile = this.graphics.profile,
+      activeChanged =
+        resolveCartoon(previous, profile).active !==
+        resolveCartoon(this.renderSettings, profile).active;
+    if (
+      !this.resolvedRendering ||
+      activeChanged ||
+      ['resolutionScale', 'shadows', 'lighting', 'grass'].some(
+        (key) => previous[key] !== this.renderSettings[key]
+      )
+    ) {
+      this.applyGraphics();
+      return;
+    }
+    // These are uniforms or presentation preferences. They don't need a scene
+    // traversal, fresh shader variants, canvas reset or shadow-map work.
+    this.resolvedRendering = resolveRendering(profile, this.renderSettings);
+    this.renderer.toneMappingExposure = this.renderSettings.exposure;
+    this.animations.configure(this.renderSettings.motion);
+    this.cartoon.configure(this.renderSettings, profile);
+  }
+  configureGraphics(quality, settings) {
+    this.qualityLevel = quality;
+    this.graphics.setMode(quality);
     this.renderSettings = renderingPreferences(settings);
     this.applyGraphics();
   }
@@ -965,8 +1007,7 @@ export class GameView {
       0.5,
       2
     );
-    if (Math.abs(this.renderer.getPixelRatio() - ratio) > 0.001)
-      this.renderer.setPixelRatio(ratio);
+    this.pixelRatio = ratio;
     const size = Math.min(
       render.shadowSize,
       this.renderer.capabilities.maxTextureSize
@@ -1184,6 +1225,10 @@ export class GameView {
       mode: this.qualityLevel,
       tier: this.graphics.profile.tier,
       pixelRatio: this.renderer.getPixelRatio(),
+      resolution: {
+        width: this.renderer.domElement.width,
+        height: this.renderer.domElement.height,
+      },
       drawCalls: this.cartoon.stats?.calls ?? this.renderer.info.render.calls,
       triangles:
         this.cartoon.stats?.triangles ?? this.renderer.info.render.triangles,

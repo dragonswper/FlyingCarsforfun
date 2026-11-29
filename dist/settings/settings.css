@@ -1,0 +1,489 @@
+/* Settings use one scrollable content pane; navigation and Done stay in view. */
+#settings-dialog.drive-settings {
+  width: min(1020px, calc(100vw - 32px));
+  height: min(760px, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+}
+
+#settings-dialog[open] {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+#settings-dialog .settings-heading {
+  grid-column: 1 / -1;
+  padding: 20px 24px 10px;
+}
+#settings-dialog .settings-heading h2 {
+  font-size: 27px;
+  margin: 0 48px 4px 0;
+}
+#settings-dialog .settings-heading p {
+  color: var(--ui-muted);
+  font: 12px/1.5 var(--ui-font);
+  margin: 0;
+}
+#settings-dialog .close {
+  top: 14px;
+  right: 16px;
+  z-index: 2;
+}
+#settings-dialog .settings-search {
+  grid-column: 1 / -1;
+  position: relative;
+  margin: 0 24px 12px;
+  min-width: 0;
+}
+#settings-search {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  font: 14px var(--ui-font);
+  padding: 10px 12px;
+  border: 1px solid #50677c;
+  border-radius: 6px;
+  background: #091726;
+  color: #edf5fd;
+}
+#settings-search::placeholder {
+  color: #9aafc2;
+  opacity: 1;
+}
+#settings-search-count {
+  display: block;
+  color: #c4d5e5;
+  font: 12px/1.4 var(--ui-font);
+}
+#settings-search-count:not(:empty) {
+  padding-top: 5px;
+}
+#settings-search-results {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: 5px 0 0;
+  padding: 6px;
+  list-style: none;
+  z-index: 10;
+  max-height: min(320px, 44dvh);
+  overflow: auto;
+  border: 1px solid #6a8aa4;
+  border-radius: 6px;
+  background: #101f30;
+  box-shadow: 0 12px 35px #0008;
+}
+#settings-search-results button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 10px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #e6f0fa;
+  text-align: left;
+  font: 14px/1.3 var(--ui-font);
+}
+#settings-search-results small {
+  color: #a8c8de;
+  font-size: 11px;
+}
+#settings-search-results button:hover,
+#settings-search-results button:focus-visible {
+  background: #29485e;
+}
+#settings-dialog .settings-tabs {
+  grid-column: 1;
+  grid-row: 3;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 5px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-right: 1px solid #32465c;
+}
+#settings-dialog .settings-tabs button {
+  min-height: 45px;
+  padding: 10px 14px;
+  font-size: 14px;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+#settings-dialog .settings-tabs button[aria-selected='true'] {
+  background: #244b68;
+  border-color: #78b8dc;
+  color: #fff;
+}
+#settings-dialog .settings-tabs button::after {
+  display: none;
+}
+#settings-dialog .settings-mobile-category {
+  display: none;
+}
+#settings-dialog .settings-panel {
+  grid-column: 2;
+  grid-row: 3;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 18px 24px;
+  border: 0;
+  border-radius: 0;
+  background: #0c1826;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 18px;
+  scroll-behavior: auto;
+}
+
+.mobile-device #settings-dialog .settings-footer kbd {
+  display: none;
+}
+#settings-dialog .settings-panel[hidden] {
+  display: none;
+}
+#settings-dialog .settings-category-heading {
+  margin-bottom: 18px;
+}
+#settings-dialog .settings-category-heading h3 {
+  font: 600 21px/1.2 var(--ui-heading);
+  letter-spacing: 0.3px;
+  margin: 0 0 5px;
+  color: #edf5fd;
+}
+#settings-dialog .settings-category-heading p {
+  font: 12px/1.5 var(--ui-font);
+  color: var(--ui-muted);
+  margin: 0;
+}
+#settings-dialog .settings-footer {
+  grid-column: 1 / -1;
+  gap: 16px;
+  padding: 10px 20px;
+  margin: 0;
+  min-height: 58px;
+  border-top: 1px solid #32465c;
+  background: #132335;
+}
+#settings-dialog .settings-footer .back-button {
+  min-height: 44px;
+  font-size: 14px;
+}
+#settings-dialog .settings-footer > p {
+  margin: 0;
+  max-width: 70%;
+}
+#settings-dialog .setting {
+  gap: 20px;
+  min-width: 0;
+}
+#settings-dialog .setting > span {
+  min-width: 0;
+}
+#settings-dialog .setting select {
+  max-width: 48%;
+  width: min(260px, 48%);
+  min-height: 44px;
+  font-size: 13px;
+}
+#settings-dialog .setting small {
+  font-size: 12px;
+  line-height: 1.5;
+}
+#settings-dialog .range-setting {
+  font-size: 14px;
+  min-height: 54px;
+}
+#settings-dialog .range-setting output {
+  font-size: 13px;
+}
+#settings-dialog .range-setting input {
+  height: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+}
+#settings-dialog .range-setting input::-webkit-slider-runnable-track {
+  height: 6px;
+  background: #20425a;
+  border: 1px solid #52738d;
+  border-radius: 3px;
+}
+#settings-dialog .range-setting input::-moz-range-track {
+  height: 6px;
+  background: #20425a;
+  border: 1px solid #52738d;
+  border-radius: 3px;
+}
+#settings-dialog .range-setting input::-webkit-slider-thumb {
+  width: 18px;
+  height: 28px;
+  margin-top: -12px;
+}
+#settings-dialog .range-setting input::-moz-range-thumb {
+  width: 18px;
+  height: 28px;
+}
+#settings-dialog .settings-advanced {
+  margin: 20px 0;
+  border: 1px solid #3b5269;
+  border-radius: 6px;
+}
+#settings-dialog .settings-advanced summary {
+  padding: 12px 14px;
+  cursor: pointer;
+  min-height: 44px;
+  color: #e3eef9;
+  font: 600 14px/1.4 var(--ui-font);
+}
+#settings-dialog .settings-advanced summary small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ui-muted);
+  font: 12px/1.4 var(--ui-font);
+}
+#settings-dialog .settings-advanced > div {
+  padding: 0 14px 12px;
+}
+.graphics-quick > p,
+.video-performance > p {
+  color: var(--ui-muted);
+  font: 12px/1.5 var(--ui-font);
+  margin: 8px 0 12px;
+}
+.graphics-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#settings-dialog .graphics-presets button {
+  min-height: 64px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #445e75;
+  border-radius: 6px;
+  background: #192c3f;
+  color: #e9f4ff;
+  text-align: left;
+}
+.graphics-presets strong,
+.graphics-presets small {
+  display: block;
+}
+.graphics-presets strong {
+  font: 600 14px/1.3 var(--ui-font);
+}
+.graphics-presets small {
+  font: 11px/1.4 var(--ui-font);
+  color: #afc5d9;
+  margin-top: 5px;
+}
+#settings-dialog .graphics-presets button[aria-pressed='true'] {
+  background: #235375;
+  border-color: #9bdbff;
+  box-shadow: inset 0 -3px #9bdbff;
+}
+.video-performance {
+  border: 1px solid #344d62;
+  border-radius: 6px;
+  padding: 0 14px;
+  margin: 16px 0;
+  background: #102234;
+}
+.video-performance dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
+  margin: 12px 0;
+}
+.video-performance dl > div {
+  min-width: 0;
+}
+.video-performance dt {
+  color: #a9c2d7;
+  font: 11px/1.4 var(--ui-font);
+}
+.video-performance dd {
+  margin: 3px 0 0;
+  color: #e8f5ff;
+  font: 600 16px/1.4 var(--ui-font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#settings-dialog :is(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #b8e9ff;
+  outline-offset: 3px;
+}
+@media (max-width: 760px), (max-height: 560px) {
+  #settings-dialog.drive-settings {
+    left: max(8px, env(safe-area-inset-left));
+    top: max(8px, env(safe-area-inset-top));
+    right: auto;
+    transform: none;
+    width: calc(
+      100vw - max(8px, env(safe-area-inset-left)) -
+        max(8px, env(safe-area-inset-right))
+    );
+    height: calc(
+      100dvh - max(8px, env(safe-area-inset-top)) -
+        max(8px, env(safe-area-inset-bottom))
+    );
+    max-height: calc(
+      100dvh - max(8px, env(safe-area-inset-top)) -
+        max(8px, env(safe-area-inset-bottom))
+    );
+  }
+  #settings-dialog[open] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+  #settings-dialog .settings-heading {
+    padding: 12px 16px 8px;
+    min-height: 56px;
+  }
+  #settings-dialog .settings-heading h2 {
+    font-size: 22px;
+    margin: 0 48px 0 0;
+  }
+  #settings-dialog .settings-heading p {
+    display: none;
+  }
+  #settings-dialog .close {
+    top: 6px;
+    right: 10px;
+    min-height: 44px;
+    height: 44px;
+  }
+  #settings-dialog .settings-search {
+    margin: 0 12px 8px;
+  }
+  #settings-search {
+    min-height: 44px;
+    font-size: 16px;
+    padding: 8px 10px;
+  }
+  #settings-dialog .settings-tabs {
+    display: none;
+  }
+  #settings-dialog .settings-mobile-category {
+    display: flex;
+    grid-column: 1;
+    grid-row: 3;
+    align-items: center;
+    gap: 12px;
+    padding: 0 12px 8px;
+    font: 12px var(--ui-font);
+    color: #b7cadd;
+  }
+  #settings-category {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  #settings-dialog .settings-panel {
+    grid-column: 1;
+    grid-row: 4;
+    padding: 14px 12px;
+  }
+  #settings-dialog .settings-category-heading {
+    margin-bottom: 12px;
+  }
+  #settings-dialog .settings-category-heading h3 {
+    font-size: 18px;
+  }
+  #settings-dialog .settings-category-heading p {
+    font-size: 11px;
+  }
+  #settings-dialog .settings-footer {
+    grid-row: 5;
+    padding: 6px 12px;
+    min-height: 48px;
+  }
+  #settings-dialog .settings-footer > p {
+    font-size: 11px;
+  }
+  #settings-dialog .setting {
+    gap: 12px;
+  }
+  #settings-dialog .setting select {
+    font-size: 16px;
+    width: min(200px, 48%);
+  }
+  #settings-dialog .range-setting {
+    grid-template-columns: minmax(0, 1fr) 65px;
+    gap: 8px;
+    padding: 10px 0;
+  }
+  #settings-dialog .range-setting > span {
+    grid-column: 1;
+  }
+  #settings-dialog .range-setting > output {
+    grid-column: 2;
+  }
+  #settings-dialog .range-setting > input {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 5px 0;
+  }
+  .graphics-presets {
+    gap: 6px;
+  }
+  #settings-dialog .graphics-presets button {
+    padding: 10px 7px;
+  }
+  .graphics-presets strong {
+    font-size: 12px;
+  }
+  .graphics-presets small {
+    font-size: 10px;
+  }
+}
+
+/* A short landscape phone puts the category beside Options, reclaiming a row. */
+@media (max-height: 560px) and (min-width: 640px) {
+  #settings-dialog[open] {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  #settings-dialog .settings-mobile-category {
+    position: absolute;
+    grid-column: auto;
+    grid-row: auto;
+    z-index: 2;
+    top: 9px;
+    left: 140px;
+    right: 70px;
+    width: min(310px, calc(100% - 210px));
+    padding: 0;
+  }
+  #settings-dialog .settings-mobile-category > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  #settings-dialog .settings-panel {
+    grid-row: 3;
+  }
+  #settings-dialog .settings-footer {
+    grid-row: 4;
+  }
+  #settings-dialog .settings-category-heading p {
+    display: none;
+  }
+  #settings-dialog .settings-category-heading {
+    margin-bottom: 10px;
+  }
+}

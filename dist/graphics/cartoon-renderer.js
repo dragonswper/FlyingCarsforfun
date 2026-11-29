@@ -69,7 +69,7 @@ export class CartoonRenderer {
     }
     this.preset = CARTOON_PRESETS[state.cartoon];
     this.materials.configure(this.preset, state.cartoonStrength);
-    this.materials.attach(scene);
+    if (scene) this.materials.attach(scene);
   }
   attach(scene) {
     if (this.state.active) this.materials.attach(scene);

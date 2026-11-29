@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {browserFixture} from './support.mjs';
+import {browserFixture, selectSettingsCategory} from './support.mjs';
 process.env.BROWSER_RESULTS ||= 'test-results/browser-graphics';
 const f = await browserFixture();
 const prefs = () =>
@@ -108,14 +108,15 @@ try {
     'graphics-production-options-local-driving-and-lighting-overrides',
     async (p) => {
       await ready(p);
-      assert.equal(await p.evaluate(() => boostCircuit.version), '1.35.0');
+      assert.equal(await p.evaluate(() => boostCircuit.version), '1.36.0');
       await p.waitForFunction(
         () =>
           boostCircuit.getPerformance().rendering.reflectionProbe ===
           'original-blender'
       );
       await p.click('#settings-button');
-      await p.click('#tab-display');
+      await selectSettingsCategory(p, 'display');
+      await p.locator('#advanced-rendering > summary').click();
       await p.selectOption('#render-lighting', 'basic');
       await p.waitForFunction(
         () => !boostCircuit.getPerformance().rendering.enhanced
@@ -165,7 +166,7 @@ try {
       assert.equal(graphics.edgeSmoothing, 'off');
       assert.equal(downloads, 0);
       await p.click('#settings-button');
-      await p.click('#tab-display');
+      await selectSettingsCategory(p, 'display');
       for (const size of [
         {width: 390, height: 844},
         {width: 844, height: 390},
