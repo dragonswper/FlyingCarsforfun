@@ -14,7 +14,9 @@ It includes Champions Field and many more arenas, 16 selectable vehicles, the su
 
 **Private admin:** `/admin` uses a PIN plus an expiring email code. [Private setup and transport security](docs/admin-security.md). Admin access stays locked until the server secrets and email service are configured.
 
-**Latest update — 1.34 Stadium Finish:** Sharper desktop edges, original Blender reflection lighting, richer materials, natural green pitches, softer contact shadows, clearer player-focused sun shadows and better ball visibility. Balanced/High now include reflections; Low and Mobile Performance keep their lighter defaults. [Graphics changes, artwork and checks](docs/release-1.34.md).
+**Latest update — 1.35 Cartoon Classics:** Optional 1960s, 1970s, 1980s and 1990s cel-shaded looks, ink outlines, era palettes and a faster mobile setting. Choose a look in Options → Video; Off restores your regular graphics. [Settings and rendering notes](docs/release-1.35.md).
+
+**1.34 Stadium Finish:** Sharper desktop edges, original Blender reflection lighting, richer materials, natural green pitches, softer contact shadows, clearer player-focused sun shadows and better ball visibility. Balanced/High now include reflections; Low and Mobile Performance keep their lighter defaults. [Graphics changes, artwork and checks](docs/release-1.34.md).
 
 **1.33 Precision & Competition:** Isolated regional match servers, responsive ball prediction, local warm-up while searching, custom training packs, advanced recovery mechanics, hitbox/camera/input profiles, human-only ranked play, online cups, public 3v3 and Snow Day on the original Blender Glacier arena. [All 20 improvements and verification](docs/release-1.33.md). [v1.31 Overdrive](docs/release-1.31.md). [Connection route test](https://flyingcarsforfun.connstors.workers.dev/connection-test).
  

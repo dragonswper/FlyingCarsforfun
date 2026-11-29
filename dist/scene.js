@@ -48,6 +48,8 @@ import {
   EnvironmentLighting,
 } from './render-settings.js';
 import {ShortGrass} from './grass.js';
+import {CartoonRenderer} from './graphics/cartoon-renderer.js';
+import {resolveCartoon} from './graphics/cartoon-presets.js';
 import {configureTurfSurface, disposeTurfDetail} from './turf-texture.js';
 import {buildDriveSurfaces} from './drive-surfaces.js';
 import {CUSTOM_BODY_FILES} from './bodies.js';
@@ -782,6 +784,7 @@ export class GameView {
     this.renderSettings = renderingPreferences();
     this.environmentLighting = new EnvironmentLighting(this.renderer);
     this.grass = new ShortGrass(this.scene);
+    this.cartoon = new CartoonRenderer(this.renderer);
     this.resize();
   }
   resize() {
@@ -811,7 +814,7 @@ export class GameView {
   async ensureArena(value, onProgress) {
     const id = normalizeArena(value);
     await Promise.all([
-      this.resolvedRendering?.enhanced
+      this.resolvedRendering?.enhanced && !this.cartoon.state.active
         ? this.environmentLighting.prepare()
         : Promise.resolve(),
       loadAnimationProps().then((geometry) => this.flags.prepare(geometry)),
@@ -945,7 +948,11 @@ export class GameView {
   }
   applyGraphics() {
     const profile = this.graphics.profile,
-      render = resolveRendering(profile, this.renderSettings || {});
+      render = resolveRendering(profile, this.renderSettings || {}),
+      cartoon = resolveCartoon(this.renderSettings, profile);
+    // Restore callbacks before turf/decals can install their own shader hooks.
+    // Reattach once below, preserving those hooks when a look changes.
+    this.cartoon.materials.suspend();
     this.resolvedRendering = render;
     this.animations.configure(this.renderSettings?.motion);
     setStadiumQuality(this.stadium, profile.seats ? 'high' : 'low');
@@ -990,12 +997,14 @@ export class GameView {
     this.scene.fog.near = this.lightStyle.fogNear;
     this.scene.fog.far = this.lightStyle.fogFar;
     this.renderer.toneMappingExposure = render.exposure;
-    this.scene.environment = render.enhanced
-      ? this.environmentLighting.get(this.arenaId, ARENAS[this.arenaId])
-      : null;
+    this.scene.environment =
+      render.enhanced && !cartoon.active
+        ? this.environmentLighting.get(this.arenaId, ARENAS[this.arenaId])
+        : null;
     this.scene.environmentIntensity = this.lightStyle.reflections;
     if (
       render.enhanced &&
+      !cartoon.active &&
       !this.environmentLighting.probe.target &&
       !this.environmentLighting.probe.failed &&
       !this.lightingRequest
@@ -1027,6 +1036,7 @@ export class GameView {
     }
     this.grass?.configure(
       ARENAS[this.arenaId].grass &&
+        !cartoon.active &&
         !['hoops', 'snowday'].includes(this.sports.mode)
         ? render.grassCount
         : 0,
@@ -1035,10 +1045,12 @@ export class GameView {
     configureTurfSurface(
       this.arena.field,
       !['hoops', 'snowday'].includes(this.sports.mode) &&
+        !cartoon.active &&
         !!ARENAS[this.arenaId].grass &&
         profile.tier !== 'low' &&
         render.grassCount > 0
     );
+    this.cartoon.configure(this.renderSettings, profile, this.scene);
     this.resize();
   }
 
@@ -1172,11 +1184,13 @@ export class GameView {
       mode: this.qualityLevel,
       tier: this.graphics.profile.tier,
       pixelRatio: this.renderer.getPixelRatio(),
-      drawCalls: this.renderer.info.render.calls,
-      triangles: this.renderer.info.render.triangles,
+      drawCalls: this.cartoon.stats?.calls ?? this.renderer.info.render.calls,
+      triangles:
+        this.cartoon.stats?.triangles ?? this.renderer.info.render.triangles,
       stadiumDetail: this.stadiumDetail,
       rendering: {
         ...this.resolvedRendering,
+        cartoon: this.cartoon.diagnostics(),
         grassInstances: this.grass?.geometry.instanceCount || 0,
         grassBufferBytes: (this.grass?.bufferCapacity || 0) * 20,
         edgeSmoothing: this.renderer.getContext().getContextAttributes()
@@ -1256,6 +1270,7 @@ export class GameView {
       this.scene.add(model.root);
     }
     this.carShadows.count = sim.cars.length;
+    this.cartoon.attach(this.scene);
     this.update(sim, 0, true);
   }
   burst(position, color = '#ffc478', count = 25) {
@@ -1536,10 +1551,11 @@ export class GameView {
         );
     this.camera.updateProjectionMatrix();
     this.sky.update(this.camera);
-    this.renderer.render(this.scene, this.camera);
+    this.cartoon.render(this.scene, this.camera, this.sun);
   }
   dispose() {
     this.disposed = true;
+    this.cartoon.dispose();
     this.snowday.dispose();
     this.sports.dispose();
     this.sceneryArt.dispose();

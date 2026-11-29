@@ -59,7 +59,7 @@ try {
     'mega-production-camera-profiles-hitboxes-and-mobile',
     async (p) => {
       await ready(p);
-      assert.equal(await p.evaluate(() => boostCircuit.version), '1.34.0');
+      assert.equal(await p.evaluate(() => boostCircuit.version), '1.35.0');
       await p.click('#settings-button');
       await p.selectOption('#precision-camera-preset', 'close');
       await p.click('#precision-camera-apply');

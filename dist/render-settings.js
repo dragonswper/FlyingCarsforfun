@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.js';
 import {StadiumReflectionProbe} from './graphics/environment-probe.js';
+import {cartoonPreferences} from './graphics/cartoon-presets.js';
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export function renderingPreferences(value = {}) {
   value ||= {};
@@ -8,6 +9,7 @@ export function renderingPreferences(value = {}) {
       ? clamp(Number(value[key]), min, max)
       : fallback;
   return {
+    ...cartoonPreferences(value),
     resolutionScale: number('resolutionScale', 100, 50, 150),
     exposure: number('exposure', 1.18, 0.7, 1.6),
     frameLimit:
