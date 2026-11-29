@@ -1,4 +1,11 @@
 import {configureArtDirection, SceneryArt} from './art-direction.js';
+import {
+  stadiumLighting,
+  focusStadiumShadow,
+  createSoftShadowTexture,
+  addShadowFade,
+  contactShadowFade,
+} from './graphics/stadium-look.js';
 import {SportView} from './overdrive/sport-view.js';
 import {SnowDayView} from './snowday/view.js';
 import {styleVehicle} from './garage-style.js';
@@ -301,6 +308,14 @@ function fieldTexture(theme = ARENAS.champions) {
   for (let i = 0; i < 20; i++) {
     c.fillStyle = theme.stripes[i % 2];
     c.fillRect(0, (i * h) / 20, w, h / 20 + 1);
+  }
+  // A second, very light mowing direction gives broad turf variation while
+  // leaving the calibrated lines readable. It adds no geometry or draw calls.
+  if (theme.grass) {
+    for (let i = 0; i < 12; i++) {
+      c.fillStyle = i % 2 ? '#15312609' : '#d7efbd06';
+      c.fillRect((i * w) / 12, 0, w / 12 + 1, h);
+    }
   }
   // Subtle turf grain is deterministic and generated locally.
   let seed = 41;
@@ -648,7 +663,7 @@ export class GameView {
     this.cameraHasAnchor = false;
     this.renderer = new T.WebGLRenderer({
       canvas,
-      antialias: false,
+      antialias: !mobile,
       powerPreference: 'high-performance',
     });
     this.graphics = new AdaptiveGraphics('auto', {mobile});
@@ -687,6 +702,7 @@ export class GameView {
     sun.shadow.bias = -0.0003;
     sun.shadow.normalBias = 0.035;
     this.scene.add(sun);
+    this.scene.add(sun.target);
     this.sun = sun;
     const warm = new T.DirectionalLight('#ffb778', 0.65);
     warm.position.set(30, 18, 65);
@@ -698,13 +714,15 @@ export class GameView {
     this.environments = new Map();
     this.ball = new T.Group();
     this.scene.add(this.ball);
+    this.contactShadowMap = createSoftShadowTexture();
     this.ballShadow = mesh(
       this.scene,
       new T.CircleGeometry(C.ballVisualRadius, 24),
       new T.MeshBasicMaterial({
         color: '#07131c',
+        map: this.contactShadowMap,
         transparent: true,
-        opacity: 0.35,
+        opacity: 0.48,
         depthWrite: false,
       }),
       [0, 0.02, 0],
@@ -730,13 +748,16 @@ export class GameView {
       new T.CircleGeometry(1, 16),
       new T.MeshBasicMaterial({
         color: '#07131c',
+        map: this.contactShadowMap,
         transparent: true,
-        opacity: 0.23,
+        opacity: 0.4,
         depthWrite: false,
       }),
       8
     );
     this.carShadows.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    this.contactFade = addShadowFade(this.carShadows.material);
+    this.carShadows.geometry.setAttribute('contactFade', this.contactFade);
     this.carShadows.name = 'Car_Contact_Shadows';
     this.carShadows.count = 0;
     this.carShadows.frustumCulled = false;
@@ -790,6 +811,9 @@ export class GameView {
   async ensureArena(value, onProgress) {
     const id = normalizeArena(value);
     await Promise.all([
+      this.resolvedRendering?.enhanced
+        ? this.environmentLighting.prepare()
+        : Promise.resolve(),
       loadAnimationProps().then((geometry) => this.flags.prepare(geometry)),
       loadArenaSky(id, (event) =>
         onProgress?.({asset: 'sky', loaded: event.loaded, total: event.total})
@@ -949,14 +973,38 @@ export class GameView {
     this.renderer.shadowMap.enabled = size > 0;
     this.sun.shadow.normalBias = size >= 2048 ? 0.018 : 0.035;
     this.sun.shadow.radius = 3;
-    this.sun.intensity = render.enhanced ? 2.35 : 2.1;
-    this.hemisphere.intensity = render.enhanced ? 1.45 : 2;
-    this.warm.intensity = render.enhanced ? 0.45 : 0.65;
+    this.lightStyle = stadiumLighting(this.arenaId, render.enhanced);
+    this.sun.intensity = this.lightStyle.key;
+    this.sun.color.set(
+      ['city', 'skyline'].includes(this.arenaId)
+        ? '#e1edff'
+        : ARENAS[this.arenaId].sun
+    );
+    this.hemisphere.intensity = this.lightStyle.sky;
+    this.warm.intensity = this.lightStyle.rim;
+    this.warm.color.set(
+      ['city', 'orbital', 'skyline'].includes(this.arenaId)
+        ? '#b7d6ff'
+        : '#ffcb98'
+    );
+    this.scene.fog.near = this.lightStyle.fogNear;
+    this.scene.fog.far = this.lightStyle.fogFar;
     this.renderer.toneMappingExposure = render.exposure;
     this.scene.environment = render.enhanced
       ? this.environmentLighting.get(this.arenaId, ARENAS[this.arenaId])
       : null;
-    this.scene.environmentIntensity = 0.75;
+    this.scene.environmentIntensity = this.lightStyle.reflections;
+    if (
+      render.enhanced &&
+      !this.environmentLighting.probe.target &&
+      !this.environmentLighting.probe.failed &&
+      !this.lightingRequest
+    ) {
+      this.lightingRequest = this.environmentLighting.prepare().then(() => {
+        this.lightingRequest = null;
+        if (!this.disposed) this.applyGraphics();
+      });
+    }
     for (const group of [...this.arenaCache.values()]
       .map((arena) => arena.root)
       .concat(
@@ -1131,6 +1179,15 @@ export class GameView {
         ...this.resolvedRendering,
         grassInstances: this.grass?.geometry.instanceCount || 0,
         grassBufferBytes: (this.grass?.bufferCapacity || 0) * 20,
+        edgeSmoothing: this.renderer.getContext().getContextAttributes()
+          ?.antialias
+          ? 'hardware'
+          : 'off',
+        reflectionProbe: !this.scene.environment
+          ? 'off'
+          : this.environmentLighting.probe.target
+            ? 'original-blender'
+            : 'fallback',
       },
       camera: {
         ...this.chase.diagnostics(),
@@ -1438,7 +1495,17 @@ export class GameView {
         model.root.position.z
       );
       const visible = model.root.visible && model.root.position.y < 8;
-      this.shadowScale.set(visible ? 0.65 : 0, visible ? 1.1 : 0, 1);
+      const spread =
+        1 + Math.min(0.45, Math.max(0, model.root.position.y - 0.17) * 0.06);
+      this.shadowScale.set(
+        visible ? 0.95 * spread : 0,
+        visible ? 1.45 * spread : 0,
+        1
+      );
+      this.contactFade.setX(
+        shadow,
+        visible ? contactShadowFade(model.root.position.y) : 0
+      );
       this.shadowMatrix.compose(
         this.shadowPosition,
         this.shadowRotation,
@@ -1447,6 +1514,8 @@ export class GameView {
       this.carShadows.setMatrixAt(shadow++, this.shadowMatrix);
     }
     this.carShadows.instanceMatrix.needsUpdate = true;
+    this.contactFade.needsUpdate = true;
+    focusStadiumShadow(this.sun, p, this.lightStyle.offset, this.shadowSize);
     const smooth = dt === 0 ? 1 : 1 - Math.exp(-8 * dt);
     if (driverRig || this.replayDirector?.snap) {
       if (this.replayDirector) this.replayDirector.snap = false;
@@ -1470,6 +1539,7 @@ export class GameView {
     this.renderer.render(this.scene, this.camera);
   }
   dispose() {
+    this.disposed = true;
     this.snowday.dispose();
     this.sports.dispose();
     this.sceneryArt.dispose();

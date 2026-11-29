@@ -2,7 +2,9 @@
 
 **Play:** https://flyingcarsforfun.connstors.workers.dev
 
-The same address serves the browser game and its secure dedicated game service. The older ChatGPT-hosted link remains on its previous build; use the Cloudflare address for the current client/server. This release uses **boost-circuit-1.33.0**; refresh all clients for the matching physics and binary snapshot schema.
+The same address serves the browser game and its secure dedicated game service. The older ChatGPT-hosted link remains on its previous build; use the Cloudflare address for the current client/server. The game presentation is **1.34.0**, retaining the compatible **boost-circuit-1.33.0** network/physics build. Refresh to see the new graphics; this visual release does not require a physics migration.
+
+Version 1.34 Stadium Finish adds original Blender reflection lighting, smoother material shading and desktop edges, natural green turf, softer contact shadows and clearer ball panels. Low/Mobile keep their performance defaults. [Artwork, settings and checks](release-1.34.md).
 
 Version 1.33 Precision & Competition adds isolated regional matches, local queue warm-up, custom training/rewind, hitbox and camera/input profiles, advanced recoveries and team bots, server-verified ranked play, public 3v3, real online cups and Snow Day with original Blender Glacier artwork. [All 20 features, limits and two-PC checks](release-1.33.md).
 

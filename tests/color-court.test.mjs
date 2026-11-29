@@ -42,7 +42,7 @@ test('the vibrant display transform installs once and keeps ACES highlight rollo
   assert.match(chunk, /mapped = ACESFilmicToneMapping/);
   assert.equal((chunk.match(/float vibrance =/g) || []).length, 1);
 });
-test('scenery shares toon materials while preserving textures, custom wind shaders and transparent glass', () => {
+test('scenery shares soft PBR materials while preserving textures, custom wind shaders and transparent glass', () => {
   const art = new SceneryArt(),
     root = new T.Group(),
     texture = new T.Texture(),
@@ -60,7 +60,8 @@ test('scenery shares toon materials while preserving textures, custom wind shade
   root.add(a, b, glass, wind);
   art.apply(root);
   assert.equal(a.material, b.material);
-  assert.equal(a.material.isMeshToonMaterial, true);
+  assert.equal(a.material.isMeshStandardMaterial, true);
+  assert.equal(a.material.userData.illustrated, true);
   assert.equal(a.material.map, texture);
   assert.ok(source.color.equals(before));
   assert.equal(glass.material.isMeshStandardMaterial, true);

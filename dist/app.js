@@ -2710,7 +2710,7 @@ try {
   if (vehicleWarning) text('menu-help', vehicleWarning);
   Object.defineProperty(window, 'boostCircuit', {
     value: Object.freeze({
-      version: '1.33.0',
+      version: '1.34.0',
       getOverdrive: () =>
         structuredClone({
           assetsError: room?.preparationError || lastPreparationError || null,

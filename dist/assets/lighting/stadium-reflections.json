@@ -1,0 +1,12 @@
+{
+  "originalArtwork": true,
+  "license": "MIT",
+  "blenderVersion": "4.3.2",
+  "sourceBlend": "art/stadium-lighting.blend",
+  "generator": "scripts/create-stadium-lighting.py",
+  "width": 512,
+  "height": 256,
+  "encoding": "Radiance RGBE, scene-linear HDR",
+  "bytes": 101172,
+  "sha256": "efdd13de1290982748609c3bd891929cca3ecbae0e9886611816883490e2d515"
+}

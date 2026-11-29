@@ -39,6 +39,7 @@ errors are permitted only in cases that deliberately abort downloads.
 | Boost Training | Real pack editor/save/share/import, launch, retry, mirror/variation, rewind and all six local ball controls followed by driving |
 | Boost Competition | Production server-verified placement display, cup creation, responsive cup UI, six-car Standard and physical Snow Day puck/Glacier rendering |
 | Boost Queue | Default local free play makes no session/ticket requests; local warm-up keeps the queue connected, followed by a real two-profile human server match |
+| Boost Graphics | Actual HDR decoding/filtering and day/night WebGL shaders, shared probe across map changes, production lighting overrides and driving, mobile defaults with zero HDR requests and portrait/landscape settings bounds |
 
 Combat tests verify hit streaks, charge limits, opponent slowdown, simultaneous
 Focus counters and guest activation rules. The existing unit/integration suites additionally cover physics, packet handling,
