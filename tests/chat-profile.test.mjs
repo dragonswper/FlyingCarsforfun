@@ -55,6 +55,18 @@ function dom(){
  }
  return {root,nodes};
 }
+
+test('live chat hook ignores history snapshots, duplicate and rejected messages; room reset is explicit',()=>{
+ const {root}=dom(),live=[],resets=[],clock=new Clock();
+ const ui=setupSocialUI({username:'Driver'},{historyOptions:clock.options(),onLiveMessage:message=>live.push(message.text),onReset:()=>resets.push(true)},root);
+ ui.setHistory({messages:[{id:'old',name:'Driver',text:'christmas'}],expiresIn:10000});
+ assert.deepEqual(live,[]);
+ ui.receive({id:'new',name:'Driver',text:'christmas'});
+ ui.receive({id:'new',name:'Driver',text:'christmas'});
+ ui.receive({id:'empty',name:'Driver',text:'   '});
+ assert.deepEqual(live,['christmas']);clock.step(10000);assert.deepEqual(resets,[]);
+ ui.reset();assert.deepEqual(resets,[true]);ui.dispose();assert.equal(clock.jobs.size,0);
+});
 function uiHarness(storage=new Map(),extra={}){
  const {root,nodes}=dom(),clock=new Clock(),settings=JSON.parse(storage.get('boost-circuit.v1')||'{}'),profiles=[],sent=[];let clears=0;
  const ui=setupSocialUI(settings,{save:()=>{storage.set('boost-circuit.v1',JSON.stringify(settings));return true;},send:text=>{sent.push(text);return true;},profile:name=>profiles.push(name),opened:()=>clears++,historyOptions:clock.options(),...extra},root);

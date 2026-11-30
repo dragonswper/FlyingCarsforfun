@@ -60,6 +60,7 @@ import {setupNetworkUI} from './network-ui.js';
 import {gamepadPreferences, PAD_BUTTONS} from './gamepad-preferences.js';
 import {setupGamepadBindings, ControllerUI} from './gamepad-ui.js';
 import {setupSocialUI, setupSocialAccess, playerName} from './social.js';
+import {ChristmasScene} from './easter-eggs/christmas-scene.js';
 import {PartyRoom} from './party-room.js';
 import {DedicatedRoom, parseServerInvite} from './dedicated-room.js';
 import {DedicatedMatchmaker} from './server-matchmaking.js';
@@ -225,6 +226,7 @@ let view,
   playUI,
   gamepadUI,
   controllerUI,
+  christmasScene,
   room = null,
   bodySelection = 0,
   arenaSelection = 0,
@@ -363,7 +365,10 @@ const lobbyUI = setupLobby(settings, {save, sync: syncSettings});
 const matchOptions = new MatchOptionsUI(settings, save);
 const lobbyMusic = setupLobbyMusic(settings, {
   save,
-  allowed: () => !document.hidden && (!started || sim?.phase === 'ended'),
+  allowed: () =>
+    !document.hidden &&
+    !christmasScene?.active &&
+    (!started || sim?.phase === 'ended'),
 });
 const friendContext = () => ({
   room,
@@ -624,8 +629,30 @@ function findNextMatch() {
   menu();
   beginMatchmaking();
 }
+christmasScene = new ChristmasScene({
+  volume: () =>
+    settings.sound === false
+      ? 0
+      : (settings.volume / 100) * (settings.musicVolume / 100),
+  onOpen: () => {
+    input?.clear();
+    touch?.clear();
+    accumulator = 0;
+    sound.silence();
+    lobbyMusic.update(0);
+  },
+  onClose: () => {
+    input?.clear();
+    touch?.clear();
+    accumulator = 0;
+    last = performance.now();
+    renderPacer.reset();
+  },
+});
 const socialUI = setupSocialUI(settings, {
   save,
+  onLiveMessage: (message) => christmasScene.receive(message),
+  onReset: () => christmasScene.close('context'),
   send: (value) => {
     if (room?.connected) return room.sendChat(value);
     socialUI.receive({
@@ -1574,7 +1601,9 @@ function menu(leaveNetwork = true) {
   sound.update();
 }
 function result() {
-  if (resultSaved) return;
+  // Let the presentation finish (or Exit) before placing results over it.
+  // The next frame presents the final score; the online authority keeps running.
+  if (resultSaved || christmasScene?.active) return;
   resultSaved = true;
   replayStudio?.finish(sim);
   paused = false;
@@ -1877,7 +1906,7 @@ function frame(now) {
     renderPacer.reset();
     view?.graphics.resetTiming();
   }
-  const draw = renderPacer.draw(now, idle);
+  const draw = !christmasScene.active && renderPacer.draw(now, idle);
   if (draw && !idle) frameTimings.observe(renderPacer.rawDt);
   if (draw) frames++;
   if (fpsTime >= 0.5) {
@@ -1887,11 +1916,11 @@ function frame(now) {
     settingsUI?.updatePerformance();
   }
   if (replayStudio?.active) {
-    replayStudio.update(dt);
+    if (!christmasScene.active) replayStudio.update(dt);
     if (draw)
       view.update(sim, renderPacer.dt, false, replayStudio.sample(), false);
   } else if (started) {
-    const controls = input.read(dt),
+    const controls = christmasScene.active ? {} : input.read(dt),
       net = online(),
       guest = net && room.role === 'guest';
     audioControls = paused ? {} : controls;
@@ -1915,7 +1944,12 @@ function frame(now) {
         }
         room.sendInputs();
       } else accumulator = 0;
-    } else if (!paused && !room?.recovering && sim.phase !== 'ended') {
+    } else if (
+      !paused &&
+      !room?.recovering &&
+      sim.phase !== 'ended' &&
+      (!christmasScene.active || net)
+    ) {
       accumulator += dt;
       let iterations = 0;
       while (accumulator >= C.step && iterations++ < 12) {
@@ -2007,7 +2041,8 @@ function frame(now) {
       sim,
       started && !online() && !arcadeUI?.active && sim.options.mode === 'free'
     );
-  sound.update(dt);
+  if (christmasScene.active) sound.silence();
+  else sound.update(dt);
   lobbyMusic.update(dt);
 }
 function fail(error) {
@@ -2270,6 +2305,7 @@ window.addEventListener('pagehide', (event) => {
   }
   socialAccess.dispose();
   socialUI.dispose();
+  christmasScene.dispose();
   compactUI.dispose();
   hudLayout?.dispose();
   screenUI?.dispose();
@@ -2729,7 +2765,7 @@ try {
   if (vehicleWarning) text('menu-help', vehicleWarning);
   Object.defineProperty(window, 'boostCircuit', {
     value: Object.freeze({
-      version: '1.36.1',
+      version: '1.37.0',
       getOverdrive: () =>
         structuredClone({
           assetsError: room?.preparationError || lastPreparationError || null,

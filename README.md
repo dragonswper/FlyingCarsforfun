@@ -14,7 +14,9 @@ It includes Champions Field and many more arenas, 16 selectable vehicles, the su
 
 **Private admin:** `/admin` uses a PIN plus an expiring email code. [Private setup and transport security](docs/admin-security.md). Admin access stays locked until the server secrets and email service are configured.
 
-**Latest update — 1.36.1 Clear Match Setup:** A simpler exhibition screen with grouped match settings, a persistent Create Match action and training/cup/replay tools under More ways to play. Standard and Snow Day now keep their place when switching between exhibition and practice. [Interface changes and checks](docs/release-1.36.1.md).
+**Latest update — 1.37 Christmas Break:** Send **christmas** as a chat message to play the supplied animated Christmas tree for everyone in the room. Return automatically after the film or within two minutes; each player can use the top-right Exit button independently. [Behaviour and checks](docs/release-1.37.md).
+
+**1.36.1 Clear Match Setup:** A simpler exhibition screen with grouped match settings, a persistent Create Match action and training/cup/replay tools under More ways to play. Standard and Snow Day now keep their place when switching between exhibition and practice. [Interface changes and checks](docs/release-1.36.1.md).
 
 **1.36 Smooth Control:** Searchable settings, clearer desktop/mobile navigation, quick Performance/Balanced/Quality setups and recent gameplay frame-time readouts. Graphics sliders retain the canvas buffer and cel shaders where possible. [Controls, performance changes and checks](docs/release-1.36.md).
 

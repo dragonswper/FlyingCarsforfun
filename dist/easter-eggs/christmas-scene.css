@@ -1,0 +1,76 @@
+#christmas-scene {
+  position: fixed;
+  inset: 0;
+  top: 0;
+  left: 0;
+  transform: none;
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #121c2b;
+  color: #f2f7ff;
+}
+#christmas-scene[open] {
+  display: flex;
+  flex-direction: column;
+}
+#christmas-scene > header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-shrink: 0;
+  padding: max(8px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right)) 8px
+    max(16px, env(safe-area-inset-left));
+  background: #101e2e;
+  border-bottom: 1px solid #435c70;
+}
+#christmas-scene-title {
+  font: 600 16px var(--ui-font, sans-serif);
+}
+#christmas-scene .christmas-countdown {
+  margin-left: auto;
+  color: #bed0e1;
+  font: 12px var(--ui-font, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+#christmas-scene .christmas-exit {
+  flex-shrink: 0;
+  min-height: 44px;
+  min-width: 76px;
+  padding: 10px 14px;
+  color: #f2f8ff;
+  background: #284c67;
+  border: 1px solid #91c4e4;
+  border-radius: 6px;
+  font: 600 14px var(--ui-font, sans-serif);
+}
+#christmas-scene .christmas-exit:focus-visible {
+  outline: 2px solid #def4ff;
+  outline-offset: 2px;
+}
+#christmas-scene > iframe {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  background: #666e7d;
+}
+@media (max-width: 520px) {
+  #christmas-scene > header {
+    gap: 10px;
+  }
+  #christmas-scene-title {
+    font-size: 13px;
+  }
+  #christmas-scene .christmas-countdown {
+    font-size: 10px;
+  }
+}

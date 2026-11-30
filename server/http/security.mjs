@@ -19,6 +19,15 @@ export function privatePath(path) {
   }
 }
 export function securityHeadersForPath(path = '') {
+  // Only this isolated presentation can be embedded by our own game. Keep the
+  // game/admin routes unframeable, and deny network access inside the scene.
+  if (/^\/easter-eggs\/christmas\/(?:index\.html)?$/.test(path))
+    return {
+      ...SECURITY_HEADERS,
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Content-Security-Policy':
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'; upgrade-insecure-requests",
+    };
   // Meshopt decodes Random Eras' original Blender models with WebAssembly.
   // This permits WebAssembly compilation only; JavaScript eval stays blocked.
   if (/^\/games\/random-eras(?:\/|$)/.test(path))
