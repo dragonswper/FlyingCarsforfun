@@ -5,7 +5,8 @@ export const driverName=(car,localId=0)=>car?.playerName?car.playerName+(car.id=
 // Keep the two local mode families separate while retaining the last selection.
 export function setupLobby(settings,{save,sync},root=document){
  const node=id=>root.getElementById(id),lobby=node('lobby');
- let lastMatch=['duel','doubles'].includes(settings.mode)?settings.mode:'duel';
+ const matchModes=['duel','doubles','standard','snowday'];
+ let lastMatch=matchModes.includes(settings.mode)?settings.mode:'duel';
  let lastPractice=['free','training'].includes(settings.mode)?settings.mode:'free';
  const rows=[...root.querySelectorAll('.main-menu .menu-row')];
  const help={
@@ -19,14 +20,15 @@ export function setupLobby(settings,{save,sync},root=document){
   'controls-button':'Learn the controls for driving, jumping and flying.'
  };
  function home(focus=false){
-  if(['duel','doubles'].includes(settings.mode))lastMatch=settings.mode;else lastPractice=settings.mode;
+  if(matchModes.includes(settings.mode))lastMatch=settings.mode;else if(['free','training'].includes(settings.mode))lastPractice=settings.mode;
   lobby.dataset.screen='home';node('home-screen').hidden=false;node('play-screen').hidden=true;
   if(focus)node('open-play').focus();
  }
  function open(practice){
   settings.mode=practice?lastPractice:lastMatch;save();sync();
   lobby.dataset.screen='play';node('home-screen').hidden=true;node('play-screen').hidden=false;
-  root.querySelector(`[data-mode="${settings.mode}"]`)?.focus();
+  root.getElementById('play-content')?.scrollTo?.({top:0});
+  root.querySelector(`[data-mode="${settings.mode}"]`)?.focus({preventScroll:true});
  }
  node('open-play').addEventListener('click',()=>open(false));node('open-training').addEventListener('click',()=>open(true));node('play-back').addEventListener('click',()=>home(true));
  for(const row of rows){

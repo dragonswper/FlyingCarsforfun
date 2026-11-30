@@ -144,3 +144,8 @@ export async function selectSettingsCategory(page, category) {
     await page.selectOption('#settings-category', category);
   else await page.click('#tab-' + category);
 }
+
+export async function openPlayTools(page) {
+  if (!(await page.locator('#play-more').evaluate((element) => element.open)))
+    await page.locator('#play-more > summary').click();
+}

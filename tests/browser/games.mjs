@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { browserFixture, waitRandom, leaveRandom } from "./support.mjs";
+import { browserFixture, waitRandom, leaveRandom, openPlayTools } from "./support.mjs";
 
 const fixture = await browserFixture();
 const { run, base } = fixture;
@@ -629,6 +629,7 @@ try {
       }
       for (const mode of ["hoops", "course", "targets"]) {
         await p.click("#open-play");
+        await openPlayTools(p);
         await p.click("#overdrive-modes");
         await p.click(`[data-arcade=${mode}]`);
         await p.waitForFunction(
@@ -674,6 +675,7 @@ try {
       );
       await p.click("#menu-button");
       await p.click("#open-play");
+      await openPlayTools(p);
       await p.click("#replay-studio-button");
       await p.locator(".replay-library-row").first().waitFor();
       await p

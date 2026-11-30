@@ -108,7 +108,7 @@ try {
     'graphics-production-options-local-driving-and-lighting-overrides',
     async (p) => {
       await ready(p);
-      assert.equal(await p.evaluate(() => boostCircuit.version), '1.36.0');
+      assert.equal(await p.evaluate(() => boostCircuit.version), '1.36.1');
       await p.waitForFunction(
         () =>
           boostCircuit.getPerformance().rendering.reflectionProbe ===

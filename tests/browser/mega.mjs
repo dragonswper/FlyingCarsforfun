@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import {browserFixture, selectSettingsCategory} from './support.mjs';
+import {
+  browserFixture,
+  selectSettingsCategory,
+  openPlayTools,
+} from './support.mjs';
 process.env.BROWSER_RESULTS ||= 'test-results/browser-mega';
 const f = await browserFixture();
 const preferences = () =>
@@ -59,7 +63,7 @@ try {
     'mega-production-camera-profiles-hitboxes-and-mobile',
     async (p) => {
       await ready(p);
-      assert.equal(await p.evaluate(() => boostCircuit.version), '1.36.0');
+      assert.equal(await p.evaluate(() => boostCircuit.version), '1.36.1');
       await p.click('#settings-button');
       await p.selectOption('#precision-camera-preset', 'close');
       await p.click('#precision-camera-apply');
@@ -136,6 +140,7 @@ try {
     async (p) => {
       await ready(p);
       await p.click('#open-training');
+      await openPlayTools(p);
       await p.click('#custom-training-button');
       await p.click('#training-new');
       await p.fill('#training-pack-name', 'Browser recovery');

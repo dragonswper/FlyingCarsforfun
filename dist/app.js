@@ -25,6 +25,7 @@ import {randomArena} from './arenas.js';
 import {CompactUI} from './compact-ui.js';
 import {RenderPacer} from './performance.js';
 import {FrameTimings} from './frame-timings.js';
+import {setupPlayScreen, arenaTitle} from './play-screen.js';
 import {HudLayout, hudPreferences} from './hud-layout.js';
 import {ScreenMode, screenPreferences} from './screen-mode.js';
 import {
@@ -221,6 +222,7 @@ let view,
   touch,
   motion,
   settingsUI,
+  playUI,
   gamepadUI,
   controllerUI,
   room = null,
@@ -287,10 +289,11 @@ function syncSettings() {
     ['fps-toggle', 'fps'],
   ])
     $(id).checked = !!settings[field];
-  const theme = ARENAS[settings.arena],
+  const previewArena = settings.mode === 'snowday' ? 'glacier' : settings.arena,
+    theme = ARENAS[previewArena],
     cover =
       theme.cover ||
-      (settings.arena === 'harbour' ? 'harbourworks-cover.webp' : null),
+      (previewArena === 'harbour' ? 'harbourworks-cover.webp' : null),
     preview = $('harbour-preview');
   show('harbour-preview', !!cover);
   if (cover) {
@@ -298,10 +301,8 @@ function syncSettings() {
       src = 'assets/maps/' + cover;
     if (img.getAttribute('src') !== src) img.src = src;
     img.alt = theme.name + ' original Blender arena preview';
-    preview.querySelector('small').textContent = theme.model
-      ? 'NEW ORIGINAL FIELD'
-      : 'FIELD PREVIEW';
-    preview.querySelector('strong').textContent = theme.name;
+    preview.querySelector('small').textContent = 'SELECTED ARENA';
+    preview.querySelector('strong').textContent = arenaTitle(theme.name);
     preview.querySelector('span').textContent = theme.subtitle;
   }
   const practice = ['free', 'training'].includes(settings.mode);
@@ -327,6 +328,7 @@ function syncSettings() {
         : 'Five drills. Fifteen seconds per shot.'
       : BOT_LEVELS[settings.difficulty]?.description || 'Ready when you are.'
   );
+  playUI?.update();
   const fixed = FIXED_FINISH_BODIES.includes(settings.body);
   text('showroom-car', BODY_NAMES[settings.body]);
   text(
@@ -2716,6 +2718,7 @@ try {
   controllerUI.preferredFamily = settings.promptFamily;
   controllerUI.customRoot = () =>
     replayStudio.active ? replayStudio.toolbar : null;
+  playUI = setupPlayScreen(settings);
   syncSettings();
   save();
   text('loading-label', 'WARMING UP THE ARENA');
@@ -2726,7 +2729,7 @@ try {
   if (vehicleWarning) text('menu-help', vehicleWarning);
   Object.defineProperty(window, 'boostCircuit', {
     value: Object.freeze({
-      version: '1.36.0',
+      version: '1.36.1',
       getOverdrive: () =>
         structuredClone({
           assetsError: room?.preparationError || lastPreparationError || null,

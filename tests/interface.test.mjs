@@ -13,7 +13,7 @@ class Element extends EventTarget{
 function key(target,code){const event=new Event('keydown',{cancelable:true});Object.defineProperty(event,'code',{value:code});target.dispatchEvent(event);return event;}
 function lobbyHarness(mode='duel'){
  const root=new EventTarget(),ids=['lobby','home-screen','play-screen','play-back','menu-help','open-play','open-training','garage-button','career-button','settings-button','controls-button'];
- const nodes=Object.fromEntries(ids.map(id=>[id,new Element(id,root)])),rows=ids.slice(5).map(id=>nodes[id]),modes=Object.fromEntries(['duel','doubles','free','training'].map(mode=>[mode,new Element(mode,root)]));
+ const nodes=Object.fromEntries(ids.map(id=>[id,new Element(id,root)])),rows=ids.slice(5).map(id=>nodes[id]),modes=Object.fromEntries(['duel','doubles','standard','snowday','free','training'].map(mode=>[mode,new Element(mode,root)]));
  root.activeElement=null;root.modal=null;root.getElementById=id=>nodes[id];root.querySelectorAll=()=>rows;root.querySelector=selector=>selector==='dialog[open]'?root.modal:modes[selector.match(/data-mode="([^"]+)"/)?.[1]];
  const settings={mode};let saves=0,syncs=0;const ui=setupLobby(settings,{save:()=>saves++,sync:()=>syncs++},root);
  return {root,nodes,rows,modes,settings,ui,counts:()=>({saves,syncs})};
@@ -43,4 +43,12 @@ test('nameplates follow render poses, hide the local player and cull offscreen, 
 });
 test('interface settings migrate safely and reject out-of-range saved display scale',()=>{
  assert.deepEqual(normalizeInterface(),{scale:100,nameplates:true,speed:false});assert.deepEqual(normalizeInterface({scale:900,nameplates:false,speed:true}),{scale:120,nameplates:false,speed:true});assert.equal(normalizeInterface({scale:-4}).scale,70);assert.equal(normalizeInterface({scale:'broken'}).scale,100);
+});
+
+test('Standard and Snow Day retain their match selection without leaking into Training',()=>{
+ for(const mode of ['standard','snowday']){
+  const h=lobbyHarness(mode);h.nodes['open-play'].click();assert.equal(h.settings.mode,mode);assert.equal(h.root.activeElement,h.modes[mode]);
+  h.nodes['play-back'].click();h.nodes['open-training'].click();assert.equal(h.settings.mode,'free');
+  h.settings.mode='training';h.nodes['play-back'].click();h.nodes['open-play'].click();assert.equal(h.settings.mode,mode);
+ }
 });
